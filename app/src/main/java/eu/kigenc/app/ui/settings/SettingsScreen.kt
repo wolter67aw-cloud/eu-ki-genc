@@ -206,7 +206,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         .padding(horizontal = 16.dp)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (settings.usesTestKey) {
+                        // Play-Version: Tester schalten mit ihrem Zugangscode den Test-Schlüssel frei
+                        if (eu.kigenc.app.ui.Beta.codeUnlock && settings.ownApiKey.isBlank()) {
+                            eu.kigenc.app.ui.TesterCodeField(onUnlocked = { keyStatus = true to "Tester-Zugang aktiv ✓" })
+                        }
+                        if (settings.usesTestKey && eu.kigenc.app.ui.Beta.isBeta) {
                             Text(
                                 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. " +
                                     "Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.",

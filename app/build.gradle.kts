@@ -22,6 +22,9 @@ val betaCodeHashes = providers.gradleProperty("betaCodeHashes").orNull ?: ""
 val betaKeyBlobs = providers.gradleProperty("betaKeyBlobs").orNull ?: ""
 // Black-Forest-Labs-Schlüssel der Testversion, ebenfalls je Zugangscode verschlüsselt (optional)
 val betaBflBlobs = providers.gradleProperty("betaBflBlobs").orNull ?: ""
+// Play-Version: Tester können sich bis zu diesem Datum per Zugangscode freischalten (gemeinsamer Test-Schlüssel)
+val playCodeExpiresMillis = LocalDate.parse(providers.gradleProperty("playCodeExpires").orNull ?: "2027-01-31")
+    .atTime(23, 59, 59).atZone(ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli()
 
 android {
     namespace = "eu.kigenc.app"
@@ -48,15 +51,20 @@ android {
             buildConfigField("String", "BETA_CODE_HASHES", "\"\"")
             buildConfigField("String", "BETA_KEY_BLOBS", "\"\"")
             buildConfigField("String", "BETA_BFL_BLOBS", "\"\"")
+            buildConfigField("boolean", "CODE_UNLOCK", "false")
+            buildConfigField("long", "CODE_EXPIRES", "0L")
         }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
             buildConfigField("boolean", "BETA", "false")
             buildConfigField("long", "BETA_EXPIRES", "0L")
-            buildConfigField("String", "BETA_CODE_HASHES", "\"\"")
-            buildConfigField("String", "BETA_KEY_BLOBS", "\"\"")
-            buildConfigField("String", "BETA_BFL_BLOBS", "\"\"")
+            // Play-Test: Zugangscode optional unter Optionen (kein Sperrbildschirm) – schaltet den Test-Schlüssel frei
+            buildConfigField("String", "BETA_CODE_HASHES", "\"$betaCodeHashes\"")
+            buildConfigField("String", "BETA_KEY_BLOBS", "\"$betaKeyBlobs\"")
+            buildConfigField("String", "BETA_BFL_BLOBS", "\"$betaBflBlobs\"")
+            buildConfigField("boolean", "CODE_UNLOCK", "true")
+            buildConfigField("long", "CODE_EXPIRES", "${playCodeExpiresMillis}L")
         }
         // Testversion für 12 Personen, 30 Tage gültig – eigene App neben der normalen Version
         create("beta") {
@@ -70,6 +78,8 @@ android {
             buildConfigField("String", "BETA_CODE_HASHES", "\"$betaCodeHashes\"")
             buildConfigField("String", "BETA_KEY_BLOBS", "\"$betaKeyBlobs\"")
             buildConfigField("String", "BETA_BFL_BLOBS", "\"$betaBflBlobs\"")
+            buildConfigField("boolean", "CODE_UNLOCK", "false")
+            buildConfigField("long", "CODE_EXPIRES", "0L")
         }
     }
 

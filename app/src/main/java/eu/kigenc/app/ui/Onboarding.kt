@@ -110,6 +110,8 @@ fun OnboardingDialog(onDone: () -> Unit) {
                                     "• unter „API Keys“ einen Schlüssel erstellen und hier einfügen"
                             )
                             TextButton(onClick = { uri.openUri("https://console.mistral.ai/api-keys") }) { Text("console.mistral.ai öffnen") }
+                            // Play-Version: Tester brauchen keinen eigenen Schlüssel – Zugangscode reicht
+                            eu.kigenc.app.ui.TesterCodeField(onUnlocked = { step++ })
                             OutlinedTextField(
                                 value = key, onValueChange = { key = it; keyResult = null },
                                 label = { Text("API-Schlüssel") }, singleLine = true,

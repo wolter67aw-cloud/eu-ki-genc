@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import javax.crypto.Cipher
@@ -56,6 +57,20 @@ object Beta {
     fun isExpired(now: Long = System.currentTimeMillis()) = isBeta && now > expiresAt
     fun expiryText(): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date(expiresAt))
     fun daysLeft(): Long = ((expiresAt - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0)
+
+    /**
+     * Play-Version: Tester können sich (ohne Sperrbildschirm) unter Optionen bzw. in der Einrichtung mit ihrem
+     * Zugangscode freischalten und nutzen dann den gemeinsamen Test-Schlüssel – bis [codeExpiryText].
+     */
+    val codeUnlock: Boolean get() = BuildConfig.CODE_UNLOCK && System.currentTimeMillis() <= BuildConfig.CODE_EXPIRES
+    fun codeExpiryText(): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date(BuildConfig.CODE_EXPIRES))
+
+    /** Zugangscode wieder entfernen (Play-Version): Test-Schlüssel sofort vergessen. */
+    fun forget(context: Context) {
+        context.getSharedPreferences("beta", Context.MODE_PRIVATE).edit().remove("code").apply()
+        sharedKey.value = null
+        sharedBflKey.value = null
+    }
 
     private fun hash(code: String): String =
         MessageDigest.getInstance("SHA-256").digest("kigenc-beta:$code".toByteArray())
@@ -84,12 +99,12 @@ object Beta {
     /** Gemeinsamer Mistral-Schlüssel der Testversion (nur im Arbeitsspeicher, nach Entschlüsselung mit dem Zugangscode). */
     val sharedKey = MutableStateFlow<String?>(null)
 
-    val hasSharedKey: Boolean get() = isBeta && BuildConfig.BETA_KEY_BLOBS.isNotBlank()
+    val hasSharedKey: Boolean get() = (isBeta || codeUnlock) && BuildConfig.BETA_KEY_BLOBS.isNotBlank()
 
     /** Gemeinsamer Black-Forest-Labs-Schlüssel der Testversion (Bilder/gesichtstreue Bearbeitung), nur im Arbeitsspeicher. */
     val sharedBflKey = MutableStateFlow<String?>(null)
 
-    val hasSharedBflKey: Boolean get() = isBeta && BuildConfig.BETA_BFL_BLOBS.isNotBlank()
+    val hasSharedBflKey: Boolean get() = (isBeta || codeUnlock) && BuildConfig.BETA_BFL_BLOBS.isNotBlank()
 
     /**
      * Entschlüsselt die Test-Schlüssel (Mistral und – falls hinterlegt – Black Forest Labs) mit dem Zugangscode
@@ -125,6 +140,11 @@ object Beta {
 @Composable
 fun BetaGate(content: @Composable () -> Unit) {
     if (!Beta.isBeta) {
+        // Play-Version: einen früher eingegebenen Tester-Code wieder freischalten (ohne Sperrbildschirm)
+        if (Beta.codeUnlock) {
+            val context = LocalContext.current
+            LaunchedEffect(Unit) { Beta.storedCode(context)?.let { Beta.unlockSharedKey(it) } }
+        }
         content()
         return
     }
@@ -224,3 +244,64 @@ private fun CodeEntry(onUnlocked: () -> Unit) {
         )
     }
 }
+
+/**
+ * Play-Version: Feld „Tester-Zugangscode“. Ein gültiger Code schaltet den gemeinsamen Test-Schlüssel frei,
+ * damit Tester keinen eigenen Mistral-Schlüssel brauchen.
+ */
+@Composable
+fun TesterCodeField(modifier: Modifier = Modifier, onUnlocked: () -> Unit = {}) {
+    if (!Beta.codeUnlock) return
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val shared by Beta.sharedKey.collectAsState()
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (shared != null) {
+            Text(
+                "✓ Tester-Zugang aktiv (bis ${Beta.codeExpiryText()}) – du brauchst keinen eigenen Mistral-Schlüssel.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            )
+            androidx.compose.material3.TextButton(onClick = { Beta.forget(context) }) { Text("Zugangscode entfernen") }
+        } else {
+            Text(
+                "Du testest KI-GenC? Gib deinen Zugangscode ein – dann brauchst du keinen eigenen Mistral-Schlüssel " +
+                    "(gültig bis ${Beta.codeExpiryText()}).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it; error = null },
+                label = { Text("Tester-Zugangscode, z. B. KIG-ABCD-1234") },
+                singleLine = true,
+                isError = error != null,
+                supportingText = { error?.let { Text(it) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    if (!Beta.isValid(code)) {
+                        error = "Dieser Code ist nicht gültig. Bitte genau so eingeben, wie du ihn bekommen hast."
+                    } else scope.launch {
+                        busy = true
+                        Beta.store(context, code)
+                        val key = Beta.unlockSharedKey(code)
+                        busy = false
+                        if (key == null) {
+                            Beta.forget(context)
+                            error = "Der Test-Schlüssel konnte nicht freigeschaltet werden."
+                        } else {
+                            code = ""
+                            onUnlocked()
+                        }
+                    }
+                },
+                enabled = code.isNotBlank() && !busy,
+            ) { Text(if (busy) "Wird freigeschaltet …" else "Freischalten") }
+        }
+    }
+}
+
