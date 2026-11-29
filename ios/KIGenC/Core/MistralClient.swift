@@ -113,7 +113,7 @@ final class MistralClient {
                 outer: for (index, m) in candidates.enumerated() {
                     let body: [String: Any] = [
                         "model": m, "stream": true, "temperature": temperature,
-                        "messages": messages.map { $0.json },
+                        "messages": Self.withLanguage(messages).map { $0.json },
                     ]
                     for attempt in 0..<3 {
                         do {
@@ -162,8 +162,18 @@ final class MistralClient {
     }
 
     /// Nicht gestreamte Antwort (optional als JSON).
+    /// Hängt die Sprach-Anweisung der App-Sprache an die erste System-Nachricht (bzw. stellt eine voran).
+    static func withLanguage(_ messages: [ApiMessage]) -> [ApiMessage] {
+        let extra = I18n.aiInstruction()
+        guard !extra.isEmpty else { return messages }
+        var m = messages
+        if let i = m.firstIndex(where: { $0.role == "system" }) { m[i].text += extra }
+        else { m.insert(ApiMessage(role: "system", text: extra.trimmingCharacters(in: .whitespacesAndNewlines)), at: 0) }
+        return m
+    }
+
     func complete(key: String, model: String, messages: [ApiMessage], json jsonMode: Bool = false, temperature: Double = 0.3) async throws -> String {
-        var body: [String: Any] = ["model": model, "temperature": temperature, "messages": messages.map { $0.json }]
+        var body: [String: Any] = ["model": model, "temperature": temperature, "messages": Self.withLanguage(messages).map { $0.json }]
         if jsonMode { body["response_format"] = ["type": "json_object"] }
         var last: Error?
         for attempt in 0..<3 {
@@ -233,7 +243,7 @@ final class MistralClient {
     }
 
     func webSearch(key: String, model: String, question: String) async throws -> (String, [(String, String)]) {
-        let prompt = question + "\n\n(Recherchiere aktuell im Web. Antworte auf Deutsch, gut gegliedert in Markdown, gestützt auf die Quellen.)"
+        let prompt = question + "\n\n(Recherchiere aktuell im Web. Antworte auf Deutsch, gut gegliedert in Markdown, gestützt auf die Quellen.)" + I18n.aiInstruction()
         let body: [String: Any] = [
             "model": model, "inputs": [["role": "user", "content": prompt]],
             "tools": [["type": "web_search"]], "store": false,
@@ -292,7 +302,7 @@ final class MistralClient {
     /// Lässt Mistral Python-Code in einer abgeschotteten Umgebung ausführen (Werkzeug code_interpreter).
     func runCode(key: String, model: String, instructions: String, input: String) async throws -> CodeRun {
         let body: [String: Any] = [
-            "model": model, "instructions": instructions,
+            "model": model, "instructions": instructions + I18n.aiInstruction(),
             "inputs": [["role": "user", "content": input]],
             "tools": [["type": "code_interpreter"]], "store": false,
         ]

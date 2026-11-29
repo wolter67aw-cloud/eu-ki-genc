@@ -349,7 +349,7 @@ struct StartView: View {
     @EnvironmentObject private var settings: AppSettings
     @StateObject private var model = StartModel()
     @StateObject private var dictation = Dictation()
-    @State private var speechLang = "de-DE"
+    @State private var speechLang = I18n.speechTag
     @State private var showPrompt = false
     @State private var renaming: RecentStart?
     @State private var renameText = ""
@@ -361,22 +361,22 @@ struct StartView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.backgroundGradient.ignoresSafeArea())
-            .alert("Favorit umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-                TextField("Name", text: $renameText)
-                Button("Speichern") {
+            .alert(L("Favorit umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField(L("Name"), text: $renameText)
+                Button(L("Speichern")) {
                     if let r = renaming { model.renameRecent(r, to: renameText) }
                     renaming = nil
                 }
-                Button("Abbrechen", role: .cancel) { renaming = nil }
+                Button(L("Abbrechen"), role: .cancel) { renaming = nil }
             } message: {
-                Text("Leer lassen, um wieder die erste Zeile des Auftrags anzuzeigen.")
+                Text(L("Leer lassen, um wieder die erste Zeile des Auftrags anzuzeigen."))
             }
             .navigationTitle(model.category.map { "\($0.emoji) \($0.title)" } ?? "Start")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if model.category != nil {
                     ToolbarItem(placement: .topBarLeading) { Button { model.choose(nil) } label: { Image(systemName: "chevron.left") } }
-                    ToolbarItem(placement: .topBarTrailing) { Button("Neu") { model.reset() } }
+                    ToolbarItem(placement: .topBarTrailing) { Button(L("Neu")) { model.reset() } }
                 }
             }
         }
@@ -387,13 +387,13 @@ struct StartView: View {
             HStack(spacing: 12) {
                 Image(Theme.current.symbol ?? "Logo").resizable().scaledToFit().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Was möchtest du machen?").font(.title3.bold())
-                    Text("Beschreib es in eigenen Worten – oder wähle unten Schritt für Schritt.").font(.caption).foregroundStyle(Theme.secondaryText)
+                    Text(L("Was möchtest du machen?")).font(.title3.bold())
+                    Text(L("Beschreib es in eigenen Worten – oder wähle unten Schritt für Schritt.")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
             }
             if !settings.hasKey { NeedsKeyView() }
             HStack(alignment: .bottom) {
-                TextField("z. B. „Eine freundliche E-Mail an meinen Vermieter, dass die Heizung seit Montag ausgefallen ist“", text: $model.wish, axis: .vertical)
+                TextField(L("z. B. „Eine freundliche E-Mail an meinen Vermieter, dass die Heizung seit Montag ausgefallen ist“"), text: $model.wish, axis: .vertical)
                     .lineLimit(3...8)
                 Button {
                     dictation.toggle { t in model.wish = model.wish.isEmpty ? t : model.wish + " " + t }
@@ -409,7 +409,7 @@ struct StartView: View {
             .disabled(model.wish.trimmingCharacters(in: .whitespaces).isEmpty)
             if let e = model.error { ErrorCard(message: e) }
             if !model.recent.isEmpty { recentSection }
-            Text("Oder Schritt für Schritt").font(.subheadline.bold()).foregroundStyle(Theme.cyan).padding(.top, 4)
+            Text(L("Oder Schritt für Schritt")).font(.subheadline.bold()).foregroundStyle(Theme.cyan).padding(.top, 4)
             // Spaltenzahl passt sich der Breite an (hochkant 3, quer mehr)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
                 ForEach(startCategories) { c in
@@ -427,10 +427,10 @@ struct StartView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Zuletzt genutzt", systemImage: "clock.arrow.circlepath").font(.subheadline.bold()).foregroundStyle(Theme.cyan)
+                Label(L("Zuletzt genutzt"), systemImage: "clock.arrow.circlepath").font(.subheadline.bold()).foregroundStyle(Theme.cyan)
                 Spacer()
                 if model.recent.contains(where: { !$0.isPinned }) {
-                    Button("Leeren") { withAnimation { model.clearRecent() } }.font(.caption)
+                    Button(L("Leeren")) { withAnimation { model.clearRecent() } }.font(.caption)
                 }
             }
             .padding(.top, 4)
@@ -449,14 +449,14 @@ struct StartView: View {
         return HStack(spacing: 10) {
             Button { model.useRecent(r) } label: {
                 HStack(spacing: 10) {
-                    Text(c.emoji).font(.title3)
+                    Text(L(c.emoji)).font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         if let name = r.name {
-                            Text(name).font(.callout.bold()).foregroundStyle(Theme.text).lineLimit(1)
+                            Text(L(name)).font(.callout.bold()).foregroundStyle(Theme.text).lineLimit(1)
                             Text(c.title + (detail.isEmpty ? "" : " · \(detail)")).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
                         } else {
                             Text(c.title + (detail.isEmpty ? "" : " · \(detail)")).font(.callout.bold()).foregroundStyle(Theme.text).lineLimit(1)
-                            if !summary.isEmpty { Text(summary).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1) }
+                            if !summary.isEmpty { Text(L(summary)).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1) }
                         }
                     }
                     Spacer(minLength: 0)
@@ -489,9 +489,9 @@ struct StartView: View {
 
     private func tile(_ c: StartCategory) -> some View {
         VStack(spacing: 4) {
-            Text(c.emoji).font(.title)
-            Text(c.title).font(.caption.bold()).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.8)
-            Text(c.subtitle).font(.caption2).foregroundStyle(Theme.secondaryText).lineLimit(2).multilineTextAlignment(.center)
+            Text(L(c.emoji)).font(.title)
+            Text(L(c.title)).font(.caption.bold()).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.8)
+            Text(L(c.subtitle)).font(.caption2).foregroundStyle(Theme.secondaryText).lineLimit(2).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 92)
         .padding(6)
@@ -524,12 +524,12 @@ struct StartView: View {
             if !model.note.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "sparkles").foregroundStyle(Theme.cyan)
-                    Text(model.note).font(.callout)
+                    Text(L(model.note)).font(.callout)
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.blue.opacity(0.25), in: RoundedRectangle(cornerRadius: 12))
             }
-            Text("Kategorie").font(.subheadline.bold())
+            Text(L("Kategorie")).font(.subheadline.bold())
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(startCategories.filter { $0.mode != .tool }) { k in
@@ -540,28 +540,28 @@ struct StartView: View {
             HStack(alignment: .bottom) {
                 TextField(c.contentHint, text: Binding(get: { model.content }, set: { model.content = $0; model.customPrompt = nil }), axis: .vertical)
                     .lineLimit(3...12)
-                micButton(locale: c.id == "translate" ? speechLang : "de-DE") { t in
+                micButton(locale: c.id == "translate" ? speechLang : I18n.speechTag) { t in
                     model.content = model.content.isEmpty ? t : model.content + " " + t
                     model.customPrompt = nil
                 }
             }
             .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
             .overlay(alignment: .topLeading) {
-                Text(c.contentLabel).font(.caption2).foregroundStyle(Theme.cyan).padding(.horizontal, 6).offset(x: 8, y: -8)
+                Text(L(c.contentLabel)).font(.caption2).foregroundStyle(Theme.cyan).padding(.horizontal, 6).offset(x: 8, y: -8)
             }
             if dictation.listening { Text(dictation.transcript.isEmpty ? "Ich höre zu …" : dictation.transcript).font(.callout).foregroundStyle(Theme.cyan) }
-            if let e = dictation.error { Text(e).font(.caption).foregroundStyle(.orange) }
+            if let e = dictation.error { Text(L(e)).font(.caption).foregroundStyle(.orange) }
             // Beim Übersetzen: Sprache wählen, in der ins Mikrofon gesprochen wird
             if c.id == "translate" { SpeechLanguageMenu(selection: $speechLang) }
             ForEach(c.groups, id: \.key) { g in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(g.label).font(.subheadline.bold())
+                    Text(L(g.label)).font(.subheadline.bold())
                     FlowChips(options: g.options, selected: model.options[g.key]) { v in model.options[g.key] = v; model.customPrompt = nil }
                 }
             }
             ForEach(c.extras, id: \.key) { f in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(f.label).font(.subheadline.bold())
+                    Text(L(f.label)).font(.subheadline.bold())
                     TextField(f.hint, text: Binding(get: { model.extras[f.key] ?? "" }, set: { model.extras[f.key] = $0; model.customPrompt = nil }), axis: .vertical)
                         .lineLimit(1...3)
                         .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
@@ -571,7 +571,7 @@ struct StartView: View {
                 Button { withAnimation { showPrompt.toggle() } } label: {
                     HStack {
                         Image(systemName: "doc.text")
-                        Text("Dein Auftrag an die KI" + (model.customPrompt != nil ? " (bearbeitet)" : "")).font(.subheadline.bold())
+                        Text(L("Dein Auftrag an die KI") + (model.customPrompt != nil ? " (bearbeitet)" : "")).font(.subheadline.bold())
                         Spacer()
                         Image(systemName: showPrompt ? "chevron.up" : "chevron.down")
                     }
@@ -581,7 +581,7 @@ struct StartView: View {
                     TextEditor(text: Binding(get: { model.builtPrompt }, set: { model.customPrompt = $0 }))
                         .font(.footnote).frame(minHeight: 120).scrollContentBackground(.hidden)
                         .padding(6).background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 10))
-                    if model.customPrompt != nil { Button("Aus der Auswahl neu erstellen") { model.customPrompt = nil }.font(.caption) }
+                    if model.customPrompt != nil { Button(L("Aus der Auswahl neu erstellen")) { model.customPrompt = nil }.font(.caption) }
                 } else {
                     Text(model.builtPrompt.split(separator: "\n").filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(3)
@@ -591,12 +591,12 @@ struct StartView: View {
             GradientButton(title: model.busy ? (model.status.isEmpty ? "Wird erstellt …" : model.status) : "Ausführen", icon: "play.fill", busy: model.busy) {
                 model.run(settings: settings)
             }
-            if model.busy { Button("Abbrechen") { model.stop() }.frame(maxWidth: .infinity) }
+            if model.busy { Button(L("Abbrechen")) { model.stop() }.frame(maxWidth: .infinity) }
             if let e = model.error { ErrorCard(message: e) }
             if let img = model.image {
                 VStack(alignment: .leading, spacing: 8) {
                     Image(uiImage: img).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
-                    Text(model.imageInfo).font(.caption).foregroundStyle(Theme.secondaryText)
+                    Text(L(model.imageInfo)).font(.caption).foregroundStyle(Theme.secondaryText)
                     ResultActions(text: model.content, image: img, kind: "Bild")
                 }
                 .card()
@@ -605,14 +605,14 @@ struct StartView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     MarkdownView(text: model.result)
                     if !model.sources.isEmpty {
-                        Text("Quellen").font(.headline)
+                        Text(L("Quellen")).font(.headline)
                         ForEach(model.sources, id: \.1) { t, u in if let url = URL(string: u) { Link(t, destination: url).font(.callout).lineLimit(2) } }
                     }
                     if !model.busy { ResultActions(text: model.result, kind: c.title) }
                 }
                 .card()
                 if !model.busy {
-                    Text("Gespeichert unter Werkzeuge → Ergebnisse. Ändere die Auswahl und tippe erneut auf „Ausführen“, um das Ergebnis anzupassen.")
+                    Text(L("Gespeichert unter Werkzeuge → Ergebnisse. Ändere die Auswahl und tippe erneut auf „Ausführen“, um das Ergebnis anzupassen."))
                         .font(.caption2).foregroundStyle(Theme.secondaryText)
                 }
             }
@@ -622,7 +622,7 @@ struct StartView: View {
 
     private func chip(_ title: String, selected: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.callout).padding(.horizontal, 12).padding(.vertical, 7)
+            Text(L(title)).font(.callout).padding(.horizontal, 12).padding(.vertical, 7)
                 .background(selected ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
                 .foregroundStyle((selected) ? Theme.onAccent : Theme.text)
         }
@@ -639,7 +639,7 @@ struct FlowChips: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], alignment: .leading, spacing: 6) {
             ForEach(options, id: \.self) { o in
                 Button { onSelect(o) } label: {
-                    Text(o).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L(o)).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity).padding(.vertical, 7).padding(.horizontal, 4)
                         .background(selected == o ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
                         .foregroundStyle((selected == o) ? Theme.onAccent : Theme.text)
@@ -655,11 +655,11 @@ struct SpeechLanguageMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Mikrofon-Sprache", selection: $selection) {
-                ForEach(Dictation.languages, id: \.id) { Text($0.name).tag($0.id) }
+            Picker(L("Mikrofon-Sprache"), selection: $selection) {
+                ForEach(Dictation.languages, id: \.id) { Text(L($0.name)).tag($0.id) }
             }
         } label: {
-            Label("Mikrofon spricht: \(Dictation.languageName(selection))", systemImage: "mic")
+            Label(L("Mikrofon spricht: \(Dictation.languageName(selection))"), systemImage: "mic")
                 .font(.callout)
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Theme.card, in: Capsule())

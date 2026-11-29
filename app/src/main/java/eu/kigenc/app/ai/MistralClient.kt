@@ -139,6 +139,15 @@ class MistralClient {
      * Bei Limit-Fehlern (429) wird automatisch kurz gewartet und erneut versucht;
      * hilft das nicht, wird auf das sparsamere Modell [FALLBACK_MODEL] ausgewichen.
      */
+    /** Hängt die Sprach-Anweisung der App-Sprache an die erste System-Nachricht (bzw. stellt eine voran). */
+    private fun withLanguage(messages: List<ApiMessage>): List<ApiMessage> {
+        val extra = eu.kigenc.app.i18n.I18n.aiInstruction()
+        if (extra.isEmpty()) return messages
+        val i = messages.indexOfFirst { it.role == "system" }
+        return if (i >= 0) messages.toMutableList().also { it[i] = it[i].copy(text = it[i].text + extra) }
+        else listOf(ApiMessage("system", extra.trim())) + messages
+    }
+
     fun streamChat(
         apiKey: String,
         model: String,
@@ -152,7 +161,7 @@ class MistralClient {
                 .put("model", m)
                 .put("stream", true)
                 .put("temperature", temperature)
-                .put("messages", JSONArray().apply { messages.forEach { put(it.toJson()) } })
+                .put("messages", JSONArray().apply { withLanguage(messages).forEach { put(it.toJson()) } })
             for (attempt in 0 until MAX_ATTEMPTS) {
                 val c = open("/chat/completions", "POST", apiKey)
                 try {
@@ -227,7 +236,7 @@ class MistralClient {
         val body = JSONObject()
             .put("model", model)
             .put("temperature", temperature)
-            .put("messages", JSONArray().apply { messages.forEach { put(it.toJson()) } })
+            .put("messages", JSONArray().apply { withLanguage(messages).forEach { put(it.toJson()) } })
         if (json) body.put("response_format", JSONObject().put("type", "json_object"))
         var last: MistralException? = null
         repeat(MAX_ATTEMPTS) { attempt ->
@@ -280,7 +289,7 @@ class MistralClient {
     private suspend fun webSearchUnlimited(apiKey: String, model: String, question: String): SearchResult =
         withContext(Dispatchers.IO) {
             val prompt = question.trim() + "\n\n(Recherchiere aktuell im Web. Antworte auf Deutsch, gut gegliedert " +
-                "in Markdown, und stütze dich auf die gefundenen Quellen.)"
+                "in Markdown, und stütze dich auf die gefundenen Quellen.)" + eu.kigenc.app.i18n.I18n.aiInstruction()
             val body = JSONObject()
                 .put("model", model)
                 .put("inputs", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
@@ -422,7 +431,7 @@ class MistralClient {
         withContext(Dispatchers.IO) {
             val body = JSONObject()
                 .put("model", model)
-                .put("instructions", instructions)
+                .put("instructions", instructions + eu.kigenc.app.i18n.I18n.aiInstruction())
                 .put("inputs", JSONArray().put(JSONObject().put("role", "user").put("content", input)))
                 .put("tools", JSONArray().put(JSONObject().put("type", "code_interpreter")))
                 .put("store", false)

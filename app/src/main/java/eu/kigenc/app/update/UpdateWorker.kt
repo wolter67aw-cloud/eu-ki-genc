@@ -66,7 +66,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         )
         val notification = NotificationCompat.Builder(ctx, KiApp.CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_stat_update)
-            .setContentTitle("Update verfügbar: ${info.versionName}")
+            .setContentTitle(eu.kigenc.app.i18n.I18n.tr("Update verfügbar: ${info.versionName}"))
             .setContentText(
                 WhatsNew.pretty(info.notes).lineSequence().firstOrNull()?.let { "Neu: " + it.removePrefix("• ") }
                     ?: "Tippen, um KI-GenC zu aktualisieren."

@@ -34,16 +34,16 @@ struct StudioView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("", selection: $mode) {
-                    Text("Texte").tag(0)
-                    Text("Bilder").tag(1)
+                Picker(L(""), selection: $mode) {
+                    Text(L("Texte")).tag(0)
+                    Text(L("Bilder")).tag(1)
                 }
                 .pickerStyle(.segmented)
                 .padding()
                 if mode == 0 { TextStudio() } else { ImageStudio() }
             }
             .background(Theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Studio")
+            .navigationTitle(L("Studio"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -55,7 +55,7 @@ struct TextStudio: View {
     @State private var tone = "Neutral"
     @State private var language = "Englisch"
     @StateObject private var dictation = Dictation()
-    @State private var speechLang = "de-DE"
+    @State private var speechLang = I18n.speechTag
     @State private var input = ""
     @State private var attachments: [Attachment] = []
     @State private var result = ""
@@ -71,7 +71,7 @@ struct TextStudio: View {
                     HStack(spacing: 8) {
                         ForEach(Templates.all) { t in
                             Button { template = t } label: {
-                                Label(t.title, systemImage: t.icon).font(.callout)
+                                Label(L(t.title), systemImage: t.icon).font(.callout)
                                     .padding(.horizontal, 12).padding(.vertical, 8)
                                     .background(template == t ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
                                     .foregroundStyle((template == t) ? Theme.onAccent : Theme.text)
@@ -81,9 +81,9 @@ struct TextStudio: View {
                 }
                 HStack {
                     if template.id == "translate" {
-                        Picker("Sprache", selection: $language) { ForEach(Templates.languages, id: \.self) { Text($0) } }
+                        Picker(L("Sprache"), selection: $language) { ForEach(Templates.languages, id: \.self) { Text(L($0)) } }
                     } else {
-                        Picker("Ton", selection: $tone) { ForEach(Templates.tones, id: \.self) { Text($0) } }
+                        Picker(L("Ton"), selection: $tone) { ForEach(Templates.tones, id: \.self) { Text(L($0)) } }
                     }
                     Spacer()
                 }
@@ -92,7 +92,7 @@ struct TextStudio: View {
                     TextField(template.hint, text: $input, axis: .vertical)
                         .lineLimit(4...12)
                     Button {
-                        dictation.toggle(locale: template.id == "translate" ? speechLang : "de-DE") { t in
+                        dictation.toggle(locale: template.id == "translate" ? speechLang : I18n.speechTag) { t in
                             input = input.isEmpty ? t : input + " " + t
                         }
                     } label: {
@@ -104,13 +104,13 @@ struct TextStudio: View {
                 .padding(12)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                 if dictation.listening { Text(dictation.transcript.isEmpty ? "Ich höre zu …" : dictation.transcript).font(.callout).foregroundStyle(Theme.cyan) }
-                if let e = dictation.error { Text(e).font(.caption).foregroundStyle(.orange) }
+                if let e = dictation.error { Text(L(e)).font(.caption).foregroundStyle(.orange) }
                 // Beim Übersetzen: Sprache wählen, in der ins Mikrofon gesprochen wird
                 if template.id == "translate" { SpeechLanguageMenu(selection: $speechLang) }
                 AttachmentBar(attachments: $attachments)
                 GradientButton(title: busy ? "Wird erstellt …" : "Erstellen", icon: "sparkles", busy: busy) { generate() }
                     .disabled(!settings.hasKey || (input.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty))
-                if busy { Button("Abbrechen", role: .cancel) { task?.cancel(); busy = false }.frame(maxWidth: .infinity) }
+                if busy { Button(L("Abbrechen"), role: .cancel) { task?.cancel(); busy = false }.frame(maxWidth: .infinity) }
                 if let error { ErrorCard(message: error) }
                 if !result.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -165,24 +165,24 @@ struct ImageStudio: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField("Beschreibe das Bild … z. B. „Ein Leuchtturm bei Sonnenuntergang“", text: $prompt, axis: .vertical)
+                TextField(L("Beschreibe das Bild … z. B. „Ein Leuchtturm bei Sonnenuntergang“"), text: $prompt, axis: .vertical)
                     .lineLimit(3...8)
                     .padding(12)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                 HStack {
-                    Picker("Stil", selection: $style) { ForEach(styles, id: \.self) { Text($0) } }
+                    Picker(L("Stil"), selection: $style) { ForEach(styles, id: \.self) { Text(L($0)) } }
                     Spacer()
-                    Picker("Format", selection: $aspect) {
-                        Text("Quadrat").tag(1.0)
-                        Text("Hoch").tag(0.6)
-                        Text("Quer").tag(1.7)
+                    Picker(L("Format"), selection: $aspect) {
+                        Text(L("Quadrat")).tag(1.0)
+                        Text(L("Hoch")).tag(0.6)
+                        Text(L("Quer")).tag(1.7)
                     }
                     .pickerStyle(.segmented).frame(width: 190)
                 }
                 .tint(Theme.cyan)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Referenzen (Fotos/Videos)").font(.subheadline.bold())
+                    Text(L("Referenzen (Fotos/Videos)")).font(.subheadline.bold())
                     Text(references.isEmpty ? "Optional: mehrere Bilder oder Videos als Vorlage." :
                          settings.canEditFaithfully ? "Gesichtstreue Bearbeitung mit FLUX Kontext aktiv." :
                          "Die KI beschreibt die Vorlagen und erzeugt daraus ein neues Bild. Für echte Gesichtstreue den Black-Forest-Labs-Schlüssel eintragen.")
@@ -193,12 +193,12 @@ struct ImageStudio: View {
 
                 GradientButton(title: busy ? "Bild wird erzeugt …" : "Bild erzeugen", icon: "photo.badge.plus", busy: busy) { Task { await generate() } }
                     .disabled(prompt.trimmingCharacters(in: .whitespaces).isEmpty && references.isEmpty)
-                if busy && !step.isEmpty { Text(step).font(.callout).foregroundStyle(Theme.cyan) }
+                if busy && !step.isEmpty { Text(L(step)).font(.callout).foregroundStyle(Theme.cyan) }
                 if let error { ErrorCard(message: error) }
                 if let image {
                     VStack(alignment: .leading, spacing: 10) {
                         Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
-                        Text(info).font(.caption).foregroundStyle(Theme.secondaryText)
+                        Text(L(info)).font(.caption).foregroundStyle(Theme.secondaryText)
                         ResultActions(text: prompt, image: image, kind: "Bild")
                     }
                     .card()

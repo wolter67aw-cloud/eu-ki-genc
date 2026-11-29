@@ -12,36 +12,36 @@ struct ProjectsView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Ein Projekt hat feste Anweisungen und Wissen (Dateien, Notizen). Jeder Chat im Projekt kennt beides automatisch.")
+                    Text(L("Ein Projekt hat feste Anweisungen und Wissen (Dateien, Notizen). Jeder Chat im Projekt kennt beides automatisch."))
                         .font(.caption).foregroundStyle(Theme.secondaryText)
                 }
                 .listRowBackground(Color.clear)
                 if store.projects.isEmpty {
-                    Text("Noch keine Projekte.").foregroundStyle(Theme.secondaryText)
+                    Text(L("Noch keine Projekte.")).foregroundStyle(Theme.secondaryText)
                 }
                 ForEach(store.projects) { p in
                     NavigationLink {
                         ProjectEditView(project: p, onUse: onUse)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Label(p.name, systemImage: "folder").foregroundStyle(Theme.text)
-                            Text("\(p.files.count == 1 ? "1 Wissens-Eintrag" : "\(p.files.count) Wissens-Einträge")\(p.instructions.isEmpty ? "" : " · mit Anweisungen")")
+                            Label(L(p.name), systemImage: "folder").foregroundStyle(Theme.text)
+                            Text(L("\(p.files.count == 1 ? "1 Wissens-Eintrag" : "\(p.files.count) Wissens-Einträge")\(p.instructions.isEmpty ? "" : " · mit Anweisungen")"))
                                 .font(.caption).foregroundStyle(Theme.secondaryText)
                         }
                     }
                     .swipeActions(edge: .leading) {
-                        Button { onUse(p) } label: { Label("Neuer Chat", systemImage: "bubble.left") }.tint(Theme.cyan)
+                        Button { onUse(p) } label: { Label(L("Neuer Chat"), systemImage: "bubble.left") }.tint(Theme.cyan)
                     }
                     .listRowBackground(Theme.card)
                 }
                 .onDelete { idx in idx.map { store.projects[$0].id }.forEach(store.delete) }
             }
             .clearListBackground()
-            .navigationTitle("Projekte")
+            .navigationTitle(L("Projekte"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Fertig")) { dismiss() } }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { creating = true } label: { Label("Neues Projekt", systemImage: "plus") }
+                    Button { creating = true } label: { Label(L("Neues Projekt"), systemImage: "plus") }
                 }
             }
             .navigationDestination(isPresented: $creating) {
@@ -73,41 +73,41 @@ struct ProjectEditView: View {
 
     var body: some View {
         Form {
-            Section("Name") {
-                TextField("z. B. Verein, Bewerbung, Hausbau", text: $name)
+            Section(L("Name")) {
+                TextField(L("z. B. Verein, Bewerbung, Hausbau"), text: $name)
             }
             .listRowBackground(Theme.card)
             Section {
                 TextEditor(text: $instructions).frame(minHeight: 110)
-            } header: { Text("Anweisungen (optional)") } footer: {
-                Text("z. B. „Antworte immer kurz und förmlich. Ich bin Kassenwart des TSV Musterstadt.“")
+            } header: { Text(L("Anweisungen (optional)")) } footer: {
+                Text(L("z. B. „Antworte immer kurz und förmlich. Ich bin Kassenwart des TSV Musterstadt.“"))
             }
             .listRowBackground(Theme.card)
             Section {
                 ForEach(files) { f in
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(f.name, systemImage: "doc.text").lineLimit(1)
-                        Text("\(f.text.count) Zeichen").font(.caption).foregroundStyle(Theme.secondaryText)
+                        Label(L(f.name), systemImage: "doc.text").lineLimit(1)
+                        Text(L("\(f.text.count) Zeichen")).font(.caption).foregroundStyle(Theme.secondaryText)
                     }
                 }
                 .onDelete { files.remove(atOffsets: $0) }
                 HStack {
-                    Button { showFiles = true } label: { Label("Dateien", systemImage: "paperclip") }.buttonStyle(.bordered)
-                    Button { noteName = ""; noteText = ""; showNote = true } label: { Label("Notiz", systemImage: "note.text.badge.plus") }.buttonStyle(.bordered)
+                    Button { showFiles = true } label: { Label(L("Dateien"), systemImage: "paperclip") }.buttonStyle(.bordered)
+                    Button { noteName = ""; noteText = ""; showNote = true } label: { Label(L("Notiz"), systemImage: "note.text.badge.plus") }.buttonStyle(.bordered)
                     if busy { ProgressView() }
                 }
-                if let status { Text(status).font(.caption).foregroundStyle(Theme.secondaryText) }
+                if let status { Text(L(status)).font(.caption).foregroundStyle(Theme.secondaryText) }
                 if total > Project.maxContext {
-                    Text("Das Wissen ist länger als \(Project.maxContext / 1000).000 Zeichen – der Rest wird pro Anfrage weggelassen.")
+                    Text(L("Das Wissen ist länger als \(Project.maxContext / 1000).000 Zeichen – der Rest wird pro Anfrage weggelassen."))
                         .font(.caption).foregroundStyle(.orange)
                 }
-            } header: { Text("Wissen") } footer: {
-                Text("Texte, PDFs, Word-Dateien oder Notizen – die KI kennt sie in jedem Chat dieses Projekts. Fotos werden einmalig von der KI abgeschrieben.")
+            } header: { Text(L("Wissen")) } footer: {
+                Text(L("Texte, PDFs, Word-Dateien oder Notizen – die KI kennt sie in jedem Chat dieses Projekts. Fotos werden einmalig von der KI abgeschrieben."))
             }
             .listRowBackground(Theme.card)
             if let project {
                 Section {
-                    Button { onUse(project) } label: { Label("Neuen Chat in diesem Projekt starten", systemImage: "bubble.left.and.bubble.right") }
+                    Button { onUse(project) } label: { Label(L("Neuen Chat in diesem Projekt starten"), systemImage: "bubble.left.and.bubble.right") }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -118,7 +118,7 @@ struct ProjectEditView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Speichern") { save() }
+                Button(L("Speichern")) { save() }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || busy)
             }
         }
@@ -135,15 +135,15 @@ struct ProjectEditView: View {
         .sheet(isPresented: $showNote) {
             NavigationStack {
                 Form {
-                    TextField("Titel", text: $noteName)
+                    TextField(L("Titel"), text: $noteName)
                     TextEditor(text: $noteText).frame(minHeight: 180)
                 }
-                .navigationTitle("Notiz hinzufügen")
+                .navigationTitle(L("Notiz hinzufügen"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { showNote = false } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L("Abbrechen")) { showNote = false } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Hinzufügen") {
+                        Button(L("Hinzufügen")) {
                             let t = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
                             let n = noteName.trimmingCharacters(in: .whitespaces)
                             files.append(ProjectFile(name: n.isEmpty ? "Notiz" : n, text: t))

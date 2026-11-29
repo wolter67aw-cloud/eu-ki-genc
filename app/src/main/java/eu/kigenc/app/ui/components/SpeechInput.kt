@@ -18,7 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,12 +69,12 @@ fun SpeechInputButton(
     IconButton(onClick = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag ?: java.util.Locale.getDefault().toLanguageTag())
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag ?: eu.kigenc.app.i18n.I18n.speechTag())
             .putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
         try {
             launcher.launch(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "Auf diesem Gerät ist keine Spracherkennung verfügbar.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr("Auf diesem Gerät ist keine Spracherkennung verfügbar."), Toast.LENGTH_LONG).show()
         }
     }) { Icon(Icons.Outlined.Mic, contentDescription = contentDescription) }
 }

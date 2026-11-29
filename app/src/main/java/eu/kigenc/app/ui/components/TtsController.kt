@@ -22,9 +22,14 @@ class TtsController(context: Context) : TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         ready = status == TextToSpeech.SUCCESS
         if (!ready) return
+        // Vorlesen in der App-Sprache (sonst Gerätesprache, sonst Deutsch)
+        val appLocale = eu.kigenc.app.i18n.I18n.locale()
         val locale = Locale.getDefault()
-        if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) tts.language = locale
-        else tts.language = Locale.GERMAN
+        tts.language = when {
+            tts.isLanguageAvailable(appLocale) >= TextToSpeech.LANG_AVAILABLE -> appLocale
+            tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE -> locale
+            else -> Locale.GERMAN
+        }
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) {

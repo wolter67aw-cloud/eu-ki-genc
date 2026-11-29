@@ -44,7 +44,7 @@ fun ExportButton(text: String, iconSize: Int = 20) {
             file.onSuccess { context.shareFile(it, mime, "Datei teilen oder speichern") }
                 .onFailure { e ->
                     ErrorLog.log("Datei erzeugen", e)
-                    Toast.makeText(context, "Datei konnte nicht erstellt werden: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr("Datei konnte nicht erstellt werden: ${e.message}"), Toast.LENGTH_LONG).show()
                 }
         }
     }
@@ -55,24 +55,24 @@ fun ExportButton(text: String, iconSize: Int = 20) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { androidx.compose.material3.Text("Word-Datei (.docx)") },
+                text = { eu.kigenc.app.i18n.Text("Word-Datei (.docx)") },
                 leadingIcon = { Icon(Icons.Outlined.Description, null) },
                 onClick = { export("application/vnd.openxmlformats-officedocument.wordprocessingml.document") { DocExport.docx(it, text) } }
             )
             DropdownMenuItem(
-                text = { androidx.compose.material3.Text("PDF") },
+                text = { eu.kigenc.app.i18n.Text("PDF") },
                 leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, null) },
                 onClick = { export("application/pdf") { DocExport.pdf(it, text) } }
             )
             if (hasTable) {
                 DropdownMenuItem(
-                    text = { androidx.compose.material3.Text("Tabelle als Excel (.xlsx)") },
+                    text = { eu.kigenc.app.i18n.Text("Tabelle als Excel (.xlsx)") },
                     leadingIcon = { Icon(Icons.Outlined.TableChart, null) },
                     onClick = { export("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") { DocExport.xlsx(it, text) } }
                 )
             }
             DropdownMenuItem(
-                text = { androidx.compose.material3.Text("Textdatei (.md)") },
+                text = { eu.kigenc.app.i18n.Text("Textdatei (.md)") },
                 leadingIcon = { Icon(Icons.Outlined.TextSnippet, null) },
                 onClick = {
                     export("text/markdown") { ctx ->

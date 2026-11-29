@@ -9,15 +9,15 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             StartView(openTab: { tab = $0 })
-                .tabItem { Label("Start", systemImage: "house") }.tag(5)
+                .tabItem { Label(L("Start"), systemImage: "house") }.tag(5)
             ChatView()
-                .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(0)
+                .tabItem { Label(L("Chat"), systemImage: "bubble.left.and.bubble.right") }.tag(0)
             StudioView()
-                .tabItem { Label("Studio", systemImage: "wand.and.stars") }.tag(1)
+                .tabItem { Label(L("Studio"), systemImage: "wand.and.stars") }.tag(1)
             ToolsView()
-                .tabItem { Label("Werkzeuge", systemImage: "square.grid.2x2") }.tag(2)
+                .tabItem { Label(L("Werkzeuge"), systemImage: "square.grid.2x2") }.tag(2)
             SettingsView()
-                .tabItem { Label("Optionen", systemImage: "gearshape") }.tag(4)
+                .tabItem { Label(L("Optionen"), systemImage: "gearshape") }.tag(4)
         }
         .onAppear {
             let appearance = UITabBarAppearance()
@@ -92,23 +92,23 @@ struct ConsentView: View {
                 Image(systemName: "lock.shield").font(.system(size: 44)).foregroundStyle(Theme.cyan)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
-                Text("Datenschutz-Hinweis").font(.title.bold())
+                Text(L("Datenschutz-Hinweis")).font(.title.bold())
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
-                Text("KI-GenC arbeitet mit künstlicher Intelligenz externer Anbieter. Wenn du eine KI-Funktion nutzt, werden deine Eingaben – Texte, angehängte Fotos, Videos, Dateien und Sprachaufnahmen – an Mistral AI (Paris, Rechenzentren in der EU) gesendet und dort verarbeitet. Für Bilder kann je nach Einstellung Pollinations.ai oder Black Forest Labs genutzt werden, für KI-Videoclips im Werbevideo Runway (USA, nur mit eigenem Schlüssel). Im kostenlosen Mistral-Tarif können Anfragen zum Training der KI-Modelle verwendet werden.")
-                Text("Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Es gibt keine Werbung und kein Tracking.")
-                Text("Bitte gib keine sensiblen Daten wie Passwörter oder Gesundheitsdaten ein. Deine Zustimmung kannst du jederzeit unter Optionen widerrufen.")
+                Text(L("KI-GenC arbeitet mit künstlicher Intelligenz externer Anbieter. Wenn du eine KI-Funktion nutzt, werden deine Eingaben – Texte, angehängte Fotos, Videos, Dateien und Sprachaufnahmen – an Mistral AI (Paris, Rechenzentren in der EU) gesendet und dort verarbeitet. Für Bilder kann je nach Einstellung Pollinations.ai oder Black Forest Labs genutzt werden, für KI-Videoclips im Werbevideo Runway (USA, nur mit eigenem Schlüssel). Im kostenlosen Mistral-Tarif können Anfragen zum Training der KI-Modelle verwendet werden."))
+                Text(L("Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Es gibt keine Werbung und kein Tracking."))
+                Text(L("Bitte gib keine sensiblen Daten wie Passwörter oder Gesundheitsdaten ein. Deine Zustimmung kannst du jederzeit unter Optionen widerrufen."))
                     .foregroundStyle(Theme.secondaryText)
                 Link(destination: Self.privacyURL) {
-                    Label("Datenschutzerklärung lesen", systemImage: "arrow.up.right.square")
+                    Label(L("Datenschutzerklärung lesen"), systemImage: "arrow.up.right.square")
                 }
                 .foregroundStyle(Theme.cyan)
                 if declined {
-                    Text("Ohne deine Zustimmung kann KI-GenC keine Anfragen an die KI senden. Du kannst jederzeit später zustimmen.")
+                    Text(L("Ohne deine Zustimmung kann KI-GenC keine Anfragen an die KI senden. Du kannst jederzeit später zustimmen."))
                         .font(.callout).foregroundStyle(.orange)
                 }
                 GradientButton(title: "Zustimmen", icon: "checkmark", action: accept)
-                Button("Ablehnen") { declined = true }
+                Button(L("Ablehnen")) { declined = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Theme.secondaryText)
             }
@@ -120,6 +120,7 @@ struct ConsentView: View {
 }
 
 struct OnboardingView: View {
+    @EnvironmentObject private var settings: AppSettings
     let done: () -> Void
 
     private let items: [(String, String, String)] = [
@@ -134,19 +135,23 @@ struct OnboardingView: View {
         ScrollView {
             VStack(spacing: 18) {
                 Image("Logo").resizable().scaledToFit().frame(width: 110, height: 110)
-                Text("Willkommen bei KI-GenC").font(.title.bold())
+                Text(L("Willkommen bei KI-GenC")).font(.title.bold())
+                Picker(selection: $settings.appLanguage) {
+                    ForEach(I18n.languages, id: \.id) { l in Text(l.id == "system" ? L(l.name) : l.name).tag(l.id) }
+                } label: { Label("Sprache · Language", systemImage: "globe") }
+                .pickerStyle(.menu).tint(Theme.cyan)
                 ForEach(items, id: \.1) { icon, title, text in
                     HStack(alignment: .top, spacing: 14) {
                         Image(systemName: icon).font(.title2).foregroundStyle(Theme.cyan).frame(width: 34)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(title).font(.headline)
-                            Text(text).font(.callout).foregroundStyle(Theme.secondaryText)
+                            Text(L(title)).font(.headline)
+                            Text(L(text)).font(.callout).foregroundStyle(Theme.secondaryText)
                         }
                         Spacer()
                     }
                     .card()
                 }
-                Text(Beta.sharedKey != nil ? "In der Testversion ist bereits ein Mistral-Schlüssel hinterlegt – du kannst sofort loslegen." : "Zum Start brauchst du einen kostenlosen API-Schlüssel von console.mistral.ai. Er wird unter „Optionen“ eingetragen.")
+                Text(L(Beta.sharedKey != nil ? "In der Testversion ist bereits ein Mistral-Schlüssel hinterlegt – du kannst sofort loslegen." : "Zum Start brauchst du einen kostenlosen API-Schlüssel von console.mistral.ai. Er wird unter „Optionen“ eingetragen."))
                     .font(.footnote).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
                 GradientButton(title: "Los geht's", icon: "arrow.right", action: done)
             }
@@ -171,8 +176,8 @@ struct BetaGateView<Content: View>: View {
         } else if Beta.isExpired {
             gate {
                 Image(systemName: "hourglass.bottomhalf.filled").font(.system(size: 54)).foregroundStyle(Theme.cyan)
-                Text("Testphase beendet").font(.title.bold())
-                Text("Die Testversion von KI-GenC war bis zum \(Beta.expiryText) gültig. Vielen Dank fürs Testen!")
+                Text(L("Testphase beendet")).font(.title.bold())
+                Text(L("Die Testversion von KI-GenC war bis zum \(Beta.expiryText) gültig. Vielen Dank fürs Testen!"))
                     .multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
             }
         } else if unlocked {
@@ -193,13 +198,13 @@ struct BetaGateView<Content: View>: View {
         } else {
             gate {
                 Image("Logo").resizable().scaledToFit().frame(width: 100, height: 100)
-                Text("KI-GenC Testversion").font(.title.bold())
-                Text("Bitte gib deinen persönlichen Zugangscode ein. Gültig bis \(Beta.expiryText).")
+                Text(L("KI-GenC Testversion")).font(.title.bold())
+                Text(L("Bitte gib deinen persönlichen Zugangscode ein. Gültig bis \(Beta.expiryText)."))
                     .multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
                 // „KIG-“ steht fest davor – getippt werden nur die 8 Zeichen dahinter
                 HStack(spacing: 4) {
-                    Text("KIG-").font(.title3.monospaced()).foregroundStyle(Theme.secondaryText)
-                    TextField("XXXX-XXXX", text: $code)
+                    Text(L("KIG-")).font(.title3.monospaced()).foregroundStyle(Theme.secondaryText)
+                    TextField(L("XXXX-XXXX"), text: $code)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .keyboardType(.asciiCapable)
@@ -207,9 +212,9 @@ struct BetaGateView<Content: View>: View {
                 }
                 .padding(12)
                 .background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 12))
-                Text("Nur die 8 Zeichen nach „KIG-“ eingeben, z. B. ABCD-1234.")
+                Text(L("Nur die 8 Zeichen nach „KIG-“ eingeben, z. B. ABCD-1234."))
                     .font(.footnote).foregroundStyle(Theme.secondaryText)
-                if let error { Text(error).foregroundStyle(.orange).font(.callout) }
+                if let error { Text(L(error)).foregroundStyle(.orange).font(.callout) }
                 GradientButton(title: "Freischalten", icon: "lock.open") {
                     if Beta.isValid(code) {
                         Beta.store(code)
@@ -248,8 +253,8 @@ struct NowPlayingBar: View {
             HStack(spacing: 10) {
                 Image(systemName: "music.note").foregroundStyle(Theme.cyan)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Nr. 1 · \(t.genre) · Hörprobe via Deezer").font(.caption2).foregroundStyle(Theme.secondaryText)
-                    Text("\(t.title) – \(t.artist)").font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(Theme.text)
+                    Text(L("Nr. 1 · \(t.genre) · Hörprobe via Deezer")).font(.caption2).foregroundStyle(Theme.secondaryText)
+                    Text(L("\(t.title) – \(t.artist)")).font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(Theme.text)
                 }
                 Spacer(minLength: 0)
                 Button { music.stop(); openURL(t.link) } label: { Image(systemName: "arrow.up.right.square").font(.title3) }

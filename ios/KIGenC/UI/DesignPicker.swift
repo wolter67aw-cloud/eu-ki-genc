@@ -27,7 +27,7 @@ private struct DesignCard: View {
             ZStack(alignment: .bottomTrailing) {
                 VStack(spacing: 8) {
                     // „Display“ des Geräts
-                    Text("KI-GENC")
+                    Text(L("KI-GENC"))
                         .font(.system(size: 13, weight: .bold, design: d.fontDesign)).kerning(2)
                         .foregroundStyle(d.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,8 +66,8 @@ private struct DesignCard: View {
             .frame(width: 156, height: 176)
             .background(LinearGradient(colors: d.background, startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: max(4, d.corner)))
             .overlay(RoundedRectangle(cornerRadius: max(4, d.corner)).stroke(selected ? Theme.cyan : d.textMuted.opacity(0.35), lineWidth: selected ? 3 : 1))
-            Text(d.name).font(.caption.bold()).foregroundStyle(Theme.text).lineLimit(1)
-            Text(d.tagline).font(.caption2).foregroundStyle(Theme.secondaryText).lineLimit(2).frame(width: 156, alignment: .leading)
+            Text(L(d.name)).font(.caption.bold()).foregroundStyle(Theme.text).lineLimit(1)
+            Text(L(d.tagline)).font(.caption2).foregroundStyle(Theme.secondaryText).lineLimit(2).frame(width: 156, alignment: .leading)
         }
     }
 }
@@ -123,7 +123,7 @@ struct AppIconPicker: View {
                                 Image(c.preview).resizable().scaledToFill().frame(width: 60, height: 60)
                                     .clipShape(RoundedRectangle(cornerRadius: 14))
                                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(current == c.iconName ? Theme.cyan : .clear, lineWidth: 3))
-                                Text(c.label).font(.caption2).foregroundStyle(Theme.text).lineLimit(1)
+                                Text(L(c.label)).font(.caption2).foregroundStyle(Theme.text).lineLimit(1)
                             }
                             .frame(width: 72)
                         }
@@ -132,7 +132,7 @@ struct AppIconPicker: View {
                 }
                 .padding(.vertical, 4)
             }
-            if let error { Text(error).font(.caption).foregroundStyle(.orange) }
+            if let error { Text(L(error)).font(.caption).foregroundStyle(.orange) }
         }
     }
 

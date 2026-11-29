@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import eu.kigenc.app.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -55,7 +56,7 @@ fun StartScreen(
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
-        message?.let { snackbar.showSnackbar(it); vm.clearMessage() }
+        message?.let { snackbar.showSnackbar(eu.kigenc.app.i18n.I18n.tr(it)); vm.clearMessage() }
     }
     BackHandler(enabled = category != null) { vm.choose(null) }
 
@@ -265,7 +266,7 @@ private fun StartDefine(vm: StartViewModel, cat: StartCategory, inner: PaddingVa
     val image by vm.image.collectAsStateWithLifecycle()
     val sources by vm.sources.collectAsStateWithLifecycle()
     var showPrompt by rememberSaveable { mutableStateOf(false) }
-    var speechLang by rememberSaveable { mutableStateOf("de-DE") }
+    var speechLang by rememberSaveable { mutableStateOf(eu.kigenc.app.i18n.I18n.speechTag()) }
 
     LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
         if (note.isNotBlank()) {

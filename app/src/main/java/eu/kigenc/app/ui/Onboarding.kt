@@ -23,7 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,6 +52,7 @@ import eu.kigenc.app.ui.theme.AppBackground
 import kotlinx.coroutines.launch
 
 /** Einrichtungs-Assistent beim ersten Start: Schlüssel, Modell, Bildgenerator. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingDialog(onDone: () -> Unit) {
     val context = LocalContext.current
@@ -95,6 +96,17 @@ fun OnboardingDialog(onDone: () -> Unit) {
                         0 -> {
                             Image(painterResource(R.drawable.logo_kigenc), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally))
                             Text("Willkommen bei KI-GenC", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                            // Sprache gleich am Anfang wählen (wirkt sofort)
+                            androidx.compose.material3.Text("Sprache · Language", style = MaterialTheme.typography.labelLarge)
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                eu.kigenc.app.i18n.I18n.LANGUAGES.filter { it.first != "system" }.forEach { (id, name) ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = eu.kigenc.app.i18n.I18n.lang == id,
+                                        onClick = { eu.kigenc.app.i18n.I18n.setLanguage(context, id) },
+                                        label = { androidx.compose.material3.Text(name) },
+                                    )
+                                }
+                            }
                             Text(
                                 "Deine europäische KI-App: Chatten, Texte schreiben, übersetzen, Bilder erzeugen und bearbeiten, " +
                                     "Videos und Daten analysieren, Sprache in Text umwandeln, Aufgaben planen und programmieren.\n\n" +

@@ -38,7 +38,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,7 +122,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         )
         val n = NotificationCompat.Builder(ctx, KiApp.CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_update)
-            .setContentTitle("Erinnerung: $title")
+            .setContentTitle(eu.kigenc.app.i18n.I18n.tr("Erinnerung: $title"))
             .setContentText(inputData.getString("notes").orEmpty().ifBlank { "Jetzt fällig" })
             .setContentIntent(open)
             .setAutoCancel(true)

@@ -22,7 +22,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
         let u = AVSpeechUtterance(string: clean)
-        u.voice = AVSpeechSynthesisVoice(language: "de-DE")
+        u.voice = AVSpeechSynthesisVoice(language: I18n.speechTag) ?? AVSpeechSynthesisVoice(language: "de-DE")
         u.rate = AVSpeechUtteranceDefaultSpeechRate
         speaking = true
         synth.speak(u)
@@ -60,7 +60,7 @@ final class Dictation: ObservableObject {
     private var task: SFSpeechRecognitionTask?
 
     /// Diktat starten bzw. beenden. [locale] = Sprache, in der gesprochen wird (Standard Deutsch).
-    func toggle(locale: String = "de-DE", onResult: @escaping (String) -> Void) {
+    func toggle(locale: String = I18n.speechTag, onResult: @escaping (String) -> Void) {
         if listening { stop(); return }
         if recognizer?.locale.identifier != locale {
             recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale))

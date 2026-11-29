@@ -447,26 +447,26 @@ struct PromoVideoView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Kurze Werbevideos für Reels, TikTok, WhatsApp-Status oder YouTube aus deinen Fotos, Videoclips und Dateien. Die KI schreibt auf Wunsch Slogan und Einblendungen. Das Video entsteht direkt auf deinem iPhone.")
+                Text(L("Kurze Werbevideos für Reels, TikTok, WhatsApp-Status oder YouTube aus deinen Fotos, Videoclips und Dateien. Die KI schreibt auf Wunsch Slogan und Einblendungen. Das Video entsteht direkt auf deinem iPhone."))
                     .font(.callout).foregroundStyle(Theme.secondaryText)
 
                 heading("1. Fotos, Videos & Dateien")
                 HStack {
                     PhotosPicker(selection: $picks, maxSelectionCount: PromoRenderer.maxScenes, matching: .any(of: [.images, .videos])) {
-                        Label("Fotos & Videos", systemImage: "photo.on.rectangle")
+                        Label(L("Fotos & Videos"), systemImage: "photo.on.rectangle")
                     }
-                    Button { session.externalPickerActive = true; showFiles = true } label: { Label("Dateien", systemImage: "doc") }
+                    Button { session.externalPickerActive = true; showFiles = true } label: { Label(L("Dateien"), systemImage: "doc") }
                 }
                 .buttonStyle(.bordered).tint(Theme.cyan)
                 .disabled(progress != nil || loading)
-                Text("Dateien: PDF (Seiten werden zu Bildern), Word oder Text (z. B. Flyer, Speisekarte, Angebot) – die KI nutzt den Inhalt für die Werbetexte.")
+                Text(L("Dateien: PDF (Seiten werden zu Bildern), Word oder Text (z. B. Flyer, Speisekarte, Angebot) – die KI nutzt den Inhalt für die Werbetexte."))
                     .font(.caption).foregroundStyle(Theme.secondaryText)
-                if loading { HStack { ProgressView(); Text("Lese Dateien …").font(.callout) } }
+                if loading { HStack { ProgressView(); Text(L("Lese Dateien …")).font(.callout) } }
                 if !docs.isEmpty {
                     ForEach(docs) { d in
                         HStack {
                             Image(systemName: "doc.text")
-                            Text(d.name).font(.callout).lineLimit(1)
+                            Text(L(d.name)).font(.callout).lineLimit(1)
                             Spacer()
                             Button { docs.removeAll { $0.id == d.id } } label: { Image(systemName: "xmark.circle.fill") }
                                 .accessibilityLabel("Datei „\(d.name)“ entfernen")
@@ -479,28 +479,28 @@ struct PromoVideoView: View {
                 }
 
                 heading("2. Format")
-                Picker("Format", selection: $format) {
-                    ForEach(PromoFormat.allCases) { Text($0.title).tag($0) }
+                Picker(L("Format"), selection: $format) {
+                    ForEach(PromoFormat.allCases) { Text(L($0.title)).tag($0) }
                 }
                 .pickerStyle(.segmented)
 
                 heading("3. Werbetexte")
-                TextField("Was bewirbst du? (z. B. „Bäckerei Sonnenschein, Angebot der Woche“)", text: $about, axis: .vertical).lineLimit(2...4)
+                TextField(L("Was bewirbst du? (z. B. „Bäckerei Sonnenschein, Angebot der Woche“)"), text: $about, axis: .vertical).lineLimit(2...4)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 GradientButton(title: writing ? "KI schreibt …" : "Werbetexte mit KI schreiben", icon: "sparkles", busy: writing) { Task { await writeTexts() } }
                     .disabled(!settings.hasKey || progress != nil)
-                TextField("Slogan (groß auf der ersten Szene)", text: $slogan)
+                TextField(L("Slogan (groß auf der ersten Szene)"), text: $slogan)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
 
                 HStack {
                     heading("4. Abschluss-Karte")
                     Spacer()
-                    Toggle("Abschluss-Karte zeigen", isOn: $endOn).labelsHidden()
+                    Toggle(L("Abschluss-Karte zeigen"), isOn: $endOn).labelsHidden()
                 }
                 if endOn {
-                    TextField("Name / Firma", text: $endName).padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-                    TextField("Aufruf (z. B. „Jetzt bestellen“)", text: $endCta).padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-                    TextField("Kontakt (Webseite, Telefon, Adresse)", text: $endContact, axis: .vertical).lineLimit(1...3)
+                    TextField(L("Name / Firma"), text: $endName).padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
+                    TextField(L("Aufruf (z. B. „Jetzt bestellen“)"), text: $endCta).padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
+                    TextField(L("Kontakt (Webseite, Telefon, Adresse)"), text: $endContact, axis: .vertical).lineLimit(1...3)
                         .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                     HStack(spacing: 12) {
                         ForEach(PromoRenderer.colors.indices, id: \.self) { i in
@@ -520,7 +520,7 @@ struct PromoVideoView: View {
                 HStack { Text("Sekunden pro Foto/Seite: \(String(format: "%.1f", photoSeconds))"); Slider(value: $photoSeconds, in: 1.5...5, step: 0.5) }
                 if scenes.contains(where: { if case .clip = $0.kind { return true } else { return false } }) {
                     HStack { Text("Höchstens Sekunden pro Clip: \(String(format: "%.1f", clipSeconds))"); Slider(value: $clipSeconds, in: 2...10, step: 0.5) }
-                    Text("Von jedem Clip wird der Anfang verwendet (ohne Originalton).").font(.caption).foregroundStyle(Theme.secondaryText)
+                    Text(L("Von jedem Clip wird der Anfang verwendet (ohne Originalton).")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
                 HStack {
                     Button { session.externalPickerActive = true; showMusic = true } label: {
@@ -528,7 +528,7 @@ struct PromoVideoView: View {
                     }
                     .buttonStyle(.bordered).tint(Theme.cyan)
                     if let musicURL {
-                        Text(musicURL.lastPathComponent).font(.caption).lineLimit(1)
+                        Text(L(musicURL.lastPathComponent)).font(.caption).lineLimit(1)
                         Button { self.musicURL = nil } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel("Musik entfernen")
                     }
                 }
@@ -542,9 +542,9 @@ struct PromoVideoView: View {
                 .disabled(scenes.isEmpty)
                 if let progress {
                     ProgressView(value: progress)
-                    Text("Bitte die App geöffnet lassen – Clips brauchen etwas länger.").font(.caption).foregroundStyle(Theme.secondaryText)
+                    Text(L("Bitte die App geöffnet lassen – Clips brauchen etwas länger.")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
-                if let info { Text(info).font(.callout).foregroundStyle(Theme.cyan) }
+                if let info { Text(L(info)).font(.callout).foregroundStyle(Theme.cyan) }
                 if let error { ErrorCard(message: error) }
                 if let resultURL {
                     VideoPlayer(player: AVPlayer(url: resultURL))
@@ -552,12 +552,12 @@ struct PromoVideoView: View {
                         .frame(maxHeight: 420)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     HStack {
-                        ShareLink(item: resultURL) { Label("Teilen", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: resultURL) { Label(L("Teilen"), systemImage: "square.and.arrow.up") }
                         Spacer()
                         Button {
                             UISaveVideoAtPathToSavedPhotosAlbum(resultURL.path, nil, nil, nil)
                             info = "In Fotos gesichert."
-                        } label: { Label("In Fotos sichern", systemImage: "square.and.arrow.down") }
+                        } label: { Label(L("In Fotos sichern"), systemImage: "square.and.arrow.down") }
                     }
                 }
             }
@@ -590,16 +590,16 @@ struct PromoVideoView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Runway (Gen-4 Turbo) macht aus dem Foto einen KI-Videoclip, der das Foto im Werbevideo ersetzt. Dauer meist 1–3 Minuten. Das Foto wird dafür an Runway (USA) übertragen.")
+                    Text(L("Runway (Gen-4 Turbo) macht aus dem Foto einen KI-Videoclip, der das Foto im Werbevideo ersetzt. Dauer meist 1–3 Minuten. Das Foto wird dafür an Runway (USA) übertragen."))
                         .font(.callout)
                 }
-                Section("Bewegung (optional, am besten auf Englisch)") {
-                    TextField("z. B. slow zoom in, steam rising from the coffee", text: $motion, axis: .vertical).lineLimit(2...4)
+                Section(L("Bewegung (optional, am besten auf Englisch)")) {
+                    TextField(L("z. B. slow zoom in, steam rising from the coffee"), text: $motion, axis: .vertical).lineLimit(2...4)
                 }
                 Section {
-                    Picker("Länge", selection: $animSeconds) {
-                        Text("5 Sekunden").tag(5)
-                        Text("10 Sekunden").tag(10)
+                    Picker(L("Länge"), selection: $animSeconds) {
+                        Text(L("5 Sekunden")).tag(5)
+                        Text(L("10 Sekunden")).tag(10)
                     }
                     .pickerStyle(.segmented)
                     let credits = animSeconds * RunwayService.creditsPerSecond
@@ -607,12 +607,12 @@ struct PromoVideoView: View {
                         .font(.caption).foregroundStyle(Theme.cyan)
                 }
             }
-            .navigationTitle("Mit Runway animieren")
+            .navigationTitle(L("Mit Runway animieren"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { animateTarget = nil } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Abbrechen")) { animateTarget = nil } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Animieren") {
+                    Button(L("Animieren")) {
                         guard let id = animateTarget else { return }
                         animateTarget = nil
                         let m = motion, secs = animSeconds
@@ -656,7 +656,7 @@ struct PromoVideoView: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.headline).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+        Text(L(text)).font(.headline).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -672,8 +672,8 @@ struct PromoVideoView: View {
             .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 8))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(index + 1). \(scene.label)").font(.caption).foregroundStyle(Theme.secondaryText)
-                TextField("Einblendung (optional)", text: Binding(
+                Text(L("\(index + 1). \(scene.label)")).font(.caption).foregroundStyle(Theme.secondaryText)
+                TextField(L("Einblendung (optional)"), text: Binding(
                     get: { scenes.first(where: { $0.id == scene.id })?.caption ?? "" },
                     set: { v in if let k = scenes.firstIndex(where: { $0.id == scene.id }) { scenes[k].caption = String(v.prefix(120)) } }
                 ), axis: .vertical)
@@ -682,11 +682,11 @@ struct PromoVideoView: View {
                 if let status = animating[scene.id] {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
-                        Text("Runway: \(status)").font(.caption).foregroundStyle(Theme.cyan)
+                        Text(L("Runway: \(status)")).font(.caption).foregroundStyle(Theme.cyan)
                     }
                 } else if case .image(_, let fit) = scene.kind, !fit {
                     Button { motion = ""; animSeconds = 5; animateTarget = scene.id } label: {
-                        Label("Mit Runway animieren", systemImage: "sparkles").font(.caption)
+                        Label(L("Mit Runway animieren"), systemImage: "sparkles").font(.caption)
                     }
                     .buttonStyle(.borderless).tint(Theme.cyan)
                     .disabled(progress != nil)

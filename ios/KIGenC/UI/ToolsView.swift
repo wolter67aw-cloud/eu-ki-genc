@@ -25,13 +25,13 @@ struct ToolsView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                     ForEach(tools, id: \.0) { title, icon, sub, dest in
                         NavigationLink {
-                            dest.navigationTitle(title == "Code-Assistent" ? "Code" : title).navigationBarTitleDisplayMode(.inline)
+                            dest.navigationTitle(L(title == "Code-Assistent" ? "Code" : title)).navigationBarTitleDisplayMode(.inline)
                                 .background(Theme.backgroundGradient.ignoresSafeArea())
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Image(systemName: icon).font(.title).foregroundStyle(Theme.accentGradient)
-                                Text(title).font(.headline).foregroundStyle(Theme.text)
-                                Text(sub).font(.caption).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.leading)
+                                Text(L(title)).font(.headline).foregroundStyle(Theme.text)
+                                Text(L(sub)).font(.caption).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.leading)
                             }
                             .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
                             .card()
@@ -41,7 +41,7 @@ struct ToolsView: View {
                 .padding()
             }
             .background(Theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Werkzeuge")
+            .navigationTitle(L("Werkzeuge"))
         }
     }
 }
@@ -80,7 +80,7 @@ struct PhotoEditorView: View {
                     }
                     .buttonStyle(.borderedProminent).tint(Theme.blue)
                     Button { session.externalPickerActive = true; showCamera = true } label: {
-                        Label("Kamera", systemImage: "camera")
+                        Label(L("Kamera"), systemImage: "camera")
                     }
                     .buttonStyle(.bordered).tint(Theme.cyan)
                 }
@@ -96,7 +96,7 @@ struct PhotoEditorView: View {
                                             .clipShape(RoundedRectangle(cornerRadius: 10))
                                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == current ? Theme.cyan : .clear, lineWidth: 3))
                                             .overlay(alignment: .bottomLeading) {
-                                                Text("\(i + 1)").font(.caption2.bold()).padding(.horizontal, 5).background(.black.opacity(0.6), in: Capsule()).padding(4)
+                                                Text(L("\(i + 1)")).font(.caption2.bold()).padding(.horizontal, 5).background(.black.opacity(0.6), in: Capsule()).padding(4)
                                             }
                                     }
                                     Button { removePhoto(i) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white, .black.opacity(0.7)) }
@@ -111,7 +111,7 @@ struct PhotoEditorView: View {
                 if let edited {
                     Image(uiImage: edited).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
                     VStack(alignment: .leading) {
-                        Picker("Filter", selection: $preset) { ForEach(presets, id: \.self) { Text($0) } }.tint(Theme.cyan)
+                        Picker(L("Filter"), selection: $preset) { ForEach(presets, id: \.self) { Text(L($0)) } }.tint(Theme.cyan)
                         slider("Helligkeit", $brightness, -0.5...0.5)
                         slider("Kontrast", $contrast, 0.5...1.8)
                         slider("Sättigung", $saturation, 0...2)
@@ -127,44 +127,44 @@ struct PhotoEditorView: View {
 
                     if photos.count > 1 {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Zu einem Bild zusammenfügen").font(.headline)
+                            Text(L("Zu einem Bild zusammenfügen")).font(.headline)
                             HStack(spacing: 8) {
                                 ForEach(CollageLayout.allCases, id: \.self) { l in
-                                    Button { combine(l) } label: { Text(l.title).font(.callout).frame(maxWidth: .infinity) }
+                                    Button { combine(l) } label: { Text(L(l.title)).font(.callout).frame(maxWidth: .infinity) }
                                         .buttonStyle(.bordered)
                                 }
                             }
-                            Text("Verbindet alle \(photos.count) Fotos ohne KI zu einem neuen Foto – Gesichter bleiben unverändert. Danach kannst du es filtern, speichern oder mit KI weiter bearbeiten.")
+                            Text(L("Verbindet alle \(photos.count) Fotos ohne KI zu einem neuen Foto – Gesichter bleiben unverändert. Danach kannst du es filtern, speichern oder mit KI weiter bearbeiten."))
                                 .font(.caption).foregroundStyle(Theme.secondaryText)
                         }
                         .card()
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("KI-Bearbeitung").font(.headline)
+                        Text(L("KI-Bearbeitung")).font(.headline)
                         Text(settings.canEditFaithfully ? "Gesichtstreu mit FLUX Kontext – mehrere Fotos werden echt zu einem Bild kombiniert." : "Ohne Black-Forest-Labs-Schlüssel wird ein neues, ähnliches Bild erzeugt (Gesichter können abweichen). Tipp: Fotos zuerst oben „zusammenfügen“ – dann bleiben alle Personen original erhalten.")
                             .font(.caption).foregroundStyle(Theme.secondaryText)
                         if photos.count > 1 {
                             Toggle(isOn: $useAll) {
                                 VStack(alignment: .leading) {
-                                    Text("Alle Fotos einbeziehen").font(.callout)
-                                    Text("Foto \(current + 1) ist das Hauptbild, die anderen dienen als Vorlage – z. B. „alle Personen auf ein Gruppenfoto“.")
+                                    Text(L("Alle Fotos einbeziehen")).font(.callout)
+                                    Text(L("Foto \(current + 1) ist das Hauptbild, die anderen dienen als Vorlage – z. B. „alle Personen auf ein Gruppenfoto“."))
                                         .font(.caption).foregroundStyle(Theme.secondaryText)
                                 }
                             }
                         }
-                        TextField("z. B. „Hintergrund als Strand bei Sonnenuntergang“", text: $aiPrompt, axis: .vertical)
+                        TextField(L("z. B. „Hintergrund als Strand bei Sonnenuntergang“"), text: $aiPrompt, axis: .vertical)
                             .lineLimit(2...5).padding(10).background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 10))
                         GradientButton(title: "Neu gestalten", icon: "wand.and.stars", busy: busy) { Task { await aiEdit() } }
                             .disabled(aiPrompt.trimmingCharacters(in: .whitespaces).isEmpty)
-                        if busy { Text(step).font(.callout).foregroundStyle(Theme.cyan) }
+                        if busy { Text(L(step)).font(.callout).foregroundStyle(Theme.cyan) }
                         if let error { ErrorCard(message: error) }
                         if let aiImage {
                             Image(uiImage: aiImage).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
                             HStack {
                                 ResultActions(text: aiPrompt, image: aiImage, kind: "Foto (KI)")
                                 Spacer()
-                                Button("Weiter bearbeiten") {
+                                Button(L("Weiter bearbeiten")) {
                                     if photos.indices.contains(current) { photos[current] = aiImage }
                                     original = aiImage; reset()
                                 }.font(.callout)
@@ -173,7 +173,7 @@ struct PhotoEditorView: View {
                     }
                     .card()
                 } else {
-                    Text("Wähle ein Foto, um Filter anzuwenden oder es per KI umzugestalten.")
+                    Text(L("Wähle ein Foto, um Filter anzuwenden oder es per KI umzugestalten."))
                         .foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center).padding(.top, 40)
                 }
             }
@@ -212,7 +212,7 @@ struct PhotoEditorView: View {
 
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
         HStack {
-            Text(title).font(.caption).frame(width: 80, alignment: .leading)
+            Text(L(title)).font(.caption).frame(width: 80, alignment: .leading)
             Slider(value: value, in: range)
         }
     }
@@ -335,21 +335,21 @@ struct VideoToolView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Video analysieren").font(.headline)
+                Text(L("Video analysieren")).font(.headline)
                 HStack {
-                    PhotosPicker(selection: $pick, matching: .videos) { Label("Video wählen", systemImage: "film") }
-                    Button { session.externalPickerActive = true; showRecorder = true } label: { Label("Live aufnehmen", systemImage: "record.circle") }
+                    PhotosPicker(selection: $pick, matching: .videos) { Label(L("Video wählen"), systemImage: "film") }
+                    Button { session.externalPickerActive = true; showRecorder = true } label: { Label(L("Live aufnehmen"), systemImage: "record.circle") }
                 }
                 .buttonStyle(.bordered).tint(Theme.cyan)
                 if let videoURL {
                     VideoPlayer(player: AVPlayer(url: videoURL)).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 12))
-                    TextField("Frage zum Video", text: $question, axis: .vertical).lineLimit(2...4)
+                    TextField(L("Frage zum Video"), text: $question, axis: .vertical).lineLimit(2...4)
                         .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-                    Toggle("Ton mit auswerten (Transkription)", isOn: $withAudio)
+                    Toggle(L("Ton mit auswerten (Transkription)"), isOn: $withAudio)
                     GradientButton(title: "Analysieren", icon: "sparkles", busy: busy) { Task { await analyze(videoURL) } }
                         .disabled(!settings.hasKey)
                 }
-                if busy { Text(step).font(.callout).foregroundStyle(Theme.cyan) }
+                if busy { Text(L(step)).font(.callout).foregroundStyle(Theme.cyan) }
                 if let error { ErrorCard(message: error) }
                 if !result.isEmpty {
                     VStack(alignment: .leading) { MarkdownView(text: result); ResultActions(text: result, kind: "Video-Analyse") }.card()
@@ -357,18 +357,18 @@ struct VideoToolView: View {
 
                 Divider().overlay(Theme.cyan.opacity(0.3)).padding(.vertical, 6)
 
-                Text("Diashow-Video erstellen").font(.headline)
-                PhotosPicker(selection: $slidePicks, maxSelectionCount: 30, matching: .images) { Label("Fotos wählen (\(slidePicks.count))", systemImage: "photo.stack") }
+                Text(L("Diashow-Video erstellen")).font(.headline)
+                PhotosPicker(selection: $slidePicks, maxSelectionCount: 30, matching: .images) { Label(L("Fotos wählen (\(slidePicks.count))"), systemImage: "photo.stack") }
                     .buttonStyle(.bordered).tint(Theme.cyan)
-                HStack { Text("Sekunden pro Bild: \(Int(slideSeconds))"); Slider(value: $slideSeconds, in: 1...8, step: 1) }
+                HStack { Text(L("Sekunden pro Bild: \(Int(slideSeconds))")); Slider(value: $slideSeconds, in: 1...8, step: 1) }
                 GradientButton(title: "Video erstellen", icon: "play.rectangle", busy: busy) { Task { await makeSlideshow() } }
                     .disabled(slidePicks.isEmpty)
                 if let slideURL {
                     VideoPlayer(player: AVPlayer(url: slideURL)).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 12))
                     HStack {
-                        ShareLink(item: slideURL) { Label("Teilen", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: slideURL) { Label(L("Teilen"), systemImage: "square.and.arrow.up") }
                         Spacer()
-                        Button { UISaveVideoAtPathToSavedPhotosAlbum(slideURL.path, nil, nil, nil) } label: { Label("In Fotos sichern", systemImage: "square.and.arrow.down") }
+                        Button { UISaveVideoAtPathToSavedPhotosAlbum(slideURL.path, nil, nil, nil) } label: { Label(L("In Fotos sichern"), systemImage: "square.and.arrow.down") }
                     }
                 }
             }
@@ -526,23 +526,23 @@ struct TranscribeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Sprachaufnahme oder Audio-/Videodatei in Text umwandeln (Mistral Voxtral).").font(.callout).foregroundStyle(Theme.secondaryText)
+                Text(L("Sprachaufnahme oder Audio-/Videodatei in Text umwandeln (Mistral Voxtral).")).font(.callout).foregroundStyle(Theme.secondaryText)
                 HStack {
                     Button { recorder.toggle(); if !recorder.recording { source = nil } } label: {
                         Label(recorder.recording ? "Stopp (\(recorder.seconds) s)" : "Aufnehmen", systemImage: recorder.recording ? "stop.circle.fill" : "mic.circle")
                     }
                     .tint(recorder.recording ? .red : Theme.cyan)
-                    Button { session.externalPickerActive = true; showFiles = true } label: { Label("Datei", systemImage: "doc") }
-                    PhotosPicker(selection: $pick, matching: .videos) { Label("Video", systemImage: "film") }
+                    Button { session.externalPickerActive = true; showFiles = true } label: { Label(L("Datei"), systemImage: "doc") }
+                    PhotosPicker(selection: $pick, matching: .videos) { Label(L("Video"), systemImage: "film") }
                 }
                 .buttonStyle(.bordered).tint(Theme.cyan)
                 .onChange(of: recorder.recording) { _, rec in if !rec && recorder.seconds > 0 { source = (recorder.url, "Aufnahme") } }
 
                 if let source { Label(source.1, systemImage: "waveform").foregroundStyle(Theme.cyan) }
-                Picker("Sprache", selection: $language) {
-                    Text("Automatisch").tag("")
-                    Text("Deutsch").tag("de"); Text("Englisch").tag("en"); Text("Französisch").tag("fr")
-                    Text("Spanisch").tag("es"); Text("Italienisch").tag("it"); Text("Niederländisch").tag("nl"); Text("Portugiesisch").tag("pt")
+                Picker(L("Sprache"), selection: $language) {
+                    Text(L("Automatisch")).tag("")
+                    Text(L("Deutsch")).tag("de"); Text(L("Englisch")).tag("en"); Text(L("Französisch")).tag("fr")
+                    Text(L("Spanisch")).tag("es"); Text(L("Italienisch")).tag("it"); Text(L("Niederländisch")).tag("nl"); Text(L("Portugiesisch")).tag("pt")
                 }
                 .tint(Theme.cyan)
                 GradientButton(title: "Transkribieren", icon: "text.quote", busy: busy) { Task { await run() } }
@@ -550,10 +550,10 @@ struct TranscribeView: View {
                 if let error { ErrorCard(message: error) }
                 if !transcript.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Transkript").font(.headline)
-                        Text(transcript).textSelection(.enabled)
+                        Text(L("Transkript")).font(.headline)
+                        Text(L(transcript)).textSelection(.enabled)
                         ResultActions(text: transcript, kind: "Transkript")
-                        Button("Zusammenfassen") { Task { await summarize() } }.disabled(busy)
+                        Button(L("Zusammenfassen")) { Task { await summarize() } }.disabled(busy)
                     }
                     .card()
                 }
@@ -630,17 +630,17 @@ struct ResearchView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField("Was möchtest du recherchieren?", text: $question, axis: .vertical).lineLimit(2...5)
+                TextField(L("Was möchtest du recherchieren?"), text: $question, axis: .vertical).lineLimit(2...5)
                     .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                 GradientButton(title: "Recherchieren", icon: "globe", busy: busy) { task = Task { await run() } }
                     .disabled(busy || question.trimmingCharacters(in: .whitespaces).isEmpty || !settings.hasKey)
                 if busy {
                     // Sekunden seit Start – zeigt, dass noch gearbeitet wird
                     TimelineView(.periodic(from: started, by: 1)) { ctx in
-                        Text("Recherchiere … \(max(0, Int(ctx.date.timeIntervalSince(started)))) s – die Websuche dauert meist 10–60 Sekunden. Nach \(MistralClient.webSearchTimeout) Sekunden wird ohne Websuche geantwortet.")
+                        Text(L("Recherchiere … \(max(0, Int(ctx.date.timeIntervalSince(started)))) s – die Websuche dauert meist 10–60 Sekunden. Nach \(MistralClient.webSearchTimeout) Sekunden wird ohne Websuche geantwortet."))
                             .font(.caption).foregroundStyle(Theme.secondaryText)
                     }
-                    Button("Abbrechen", role: .cancel) { task?.cancel() }
+                    Button(L("Abbrechen"), role: .cancel) { task?.cancel() }
                         .frame(maxWidth: .infinity)
                 }
                 if let error { ErrorCard(message: error) }
@@ -648,7 +648,7 @@ struct ResearchView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         MarkdownView(text: answer)
                         if !sources.isEmpty {
-                            Text("Quellen").font(.headline)
+                            Text(L("Quellen")).font(.headline)
                             ForEach(sources, id: \.1) { title, url in
                                 if let u = URL(string: url) { Link(title, destination: u).font(.callout).lineLimit(2) }
                             }
@@ -702,19 +702,19 @@ struct DataToolView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Button { session.externalPickerActive = true; showFiles = true } label: { Label("CSV-/Textdatei wählen", systemImage: "tablecells") }
+                Button { session.externalPickerActive = true; showFiles = true } label: { Label(L("CSV-/Textdatei wählen"), systemImage: "tablecells") }
                     .buttonStyle(.bordered).tint(Theme.cyan)
-                TextField("…oder Tabelle hier einfügen (Spalten mit ; , oder Tab)", text: $csv, axis: .vertical).lineLimit(4...10)
+                TextField(L("…oder Tabelle hier einfügen (Spalten mit ; , oder Tab)"), text: $csv, axis: .vertical).lineLimit(4...10)
                     .font(.system(.footnote, design: .monospaced))
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-                Button("Statistik berechnen") { stats = DataStats.describe(csv) }.disabled(csv.isEmpty)
-                if !stats.isEmpty { Text(stats).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).card() }
-                TextField("Frage an die KI", text: $question, axis: .vertical).lineLimit(2...4)
+                Button(L("Statistik berechnen")) { stats = DataStats.describe(csv) }.disabled(csv.isEmpty)
+                if !stats.isEmpty { Text(L(stats)).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).card() }
+                TextField(L("Frage an die KI"), text: $question, axis: .vertical).lineLimit(2...4)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                 GradientButton(title: "KI-Analyse", icon: "chart.bar.xaxis", busy: busy) { Task { await analyze() } }
                     .disabled(csv.isEmpty || !settings.hasKey)
                 Button { Task { await analyzeWithCode() } } label: {
-                    Label("Mit Code genau berechnen (inkl. Diagramm)", systemImage: "function").frame(maxWidth: .infinity)
+                    Label(L("Mit Code genau berechnen (inkl. Diagramm)"), systemImage: "function").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered).tint(Theme.cyan)
                 .disabled(csv.isEmpty || !settings.hasKey || busy)
@@ -817,29 +817,29 @@ struct TasksView: View {
 
     var body: some View {
         List {
-            Section("Neue Aufgabe") {
-                TextField("Titel", text: $title)
-                Toggle("Erinnern", isOn: $hasDue)
+            Section(L("Neue Aufgabe")) {
+                TextField(L("Titel"), text: $title)
+                Toggle(L("Erinnern"), isOn: $hasDue)
                 if hasDue { DatePicker("Fällig", selection: $due) }
-                Button("Hinzufügen") {
+                Button(L("Hinzufügen")) {
                     store.add(TaskItem(title: title, due: hasDue ? due : nil)); title = ""
                 }.disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .listRowBackground(Theme.card)
-            Section("KI-Planer") {
-                TextField("z. B. „Umzug nächsten Monat vorbereiten“", text: $planText, axis: .vertical)
-                Button { Task { await plan() } } label: { HStack { if busy { ProgressView() }; Text("Aufgaben vorschlagen") } }
+            Section(L("KI-Planer")) {
+                TextField(L("z. B. „Umzug nächsten Monat vorbereiten“"), text: $planText, axis: .vertical)
+                Button { Task { await plan() } } label: { HStack { if busy { ProgressView() }; Text(L("Aufgaben vorschlagen")) } }
                     .disabled(planText.isEmpty || busy || !settings.hasKey)
-                if let error { Text(error).foregroundStyle(.orange).font(.caption) }
+                if let error { Text(L(error)).foregroundStyle(.orange).font(.caption) }
             }
             .listRowBackground(Theme.card)
-            Section("Aufgaben (\(store.tasks.filter { !$0.done }.count) offen)") {
+            Section(L("Aufgaben (\(store.tasks.filter { !$0.done }.count) offen)")) {
                 ForEach(store.tasks) { t in
                     HStack {
                         Button { store.toggle(t) } label: { Image(systemName: t.done ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.cyan) }
                             .buttonStyle(.plain)
                         VStack(alignment: .leading) {
-                            Text(t.title).strikethrough(t.done).foregroundStyle(t.done ? Theme.secondaryText : Theme.text)
+                            Text(L(t.title)).strikethrough(t.done).foregroundStyle(t.done ? Theme.secondaryText : Theme.text)
                             if let d = t.due { Text(d.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(d < Date() && !t.done ? .orange : Theme.secondaryText) }
                         }
                     }
@@ -881,7 +881,7 @@ struct ResultsView: View {
     var body: some View {
         List {
             if store.results.isEmpty {
-                Text("Noch nichts gespeichert. Tippe bei einem Ergebnis auf das Lesezeichen.").foregroundStyle(Theme.secondaryText).listRowBackground(Theme.card)
+                Text(L("Noch nichts gespeichert. Tippe bei einem Ergebnis auf das Lesezeichen.")).foregroundStyle(Theme.secondaryText).listRowBackground(Theme.card)
             }
             ForEach(store.results) { r in
                 NavigationLink {
@@ -899,8 +899,8 @@ struct ResultsView: View {
                     HStack {
                         if let img = store.image(for: r) { Image(uiImage: img).resizable().scaledToFill().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 8)) }
                         VStack(alignment: .leading) {
-                            Text(r.title).lineLimit(1)
-                            Text("\(r.kind) · \(r.date.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(Theme.secondaryText)
+                            Text(L(r.title)).lineLimit(1)
+                            Text(L("\(r.kind) · \(r.date.formatted(date: .abbreviated, time: .shortened))")).font(.caption).foregroundStyle(Theme.secondaryText)
                         }
                     }
                 }

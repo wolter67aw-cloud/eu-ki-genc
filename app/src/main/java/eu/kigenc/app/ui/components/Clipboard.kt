@@ -22,7 +22,7 @@ fun rememberCopyToClipboard(): (String) -> Unit {
     return { text ->
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("KI-GenC", text)))
-            Toast.makeText(context, "Kopiert", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr("Kopiert"), Toast.LENGTH_SHORT).show()
         }
     }
 }

@@ -80,6 +80,8 @@ final class AppSettings: ObservableObject {
     @Published var answerStyle: String { didSet { d.set(answerStyle, forKey: "answer_style") } }
     /// Schriftgröße in der App (Stufe 0–3), zusätzlich zur Textgröße des Geräts.
     @Published var textSize: Int { didSet { d.set(textSize, forKey: "text_size") } }
+    /// App-Sprache (system, de, en, fr …) – wirkt sofort, auch auf die KI-Antworten.
+    @Published var appLanguage: String { didSet { d.set(appLanguage, forKey: "app_lang"); I18n.reload() } }
 
     var hasKey: Bool { !key.isEmpty }
     /// Eigener Schlüssel, sonst der Test-Schlüssel der Testversion.
@@ -116,6 +118,8 @@ final class AppSettings: ObservableObject {
         memoryAuto = d.object(forKey: "memory_auto") as? Bool ?? true
         answerStyle = d.string(forKey: "answer_style") ?? "normal"
         textSize = min(max(d.integer(forKey: "text_size"), 0), 3)
+        appLanguage = d.string(forKey: "app_lang") ?? "system"
+        I18n.reload()
     }
 
     /// Schriftgrößen-Stufen: Name und Anzahl Stufen über der Textgröße des Geräts.

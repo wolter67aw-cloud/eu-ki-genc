@@ -12,7 +12,7 @@ struct KIGenCApp: App {
                 RootView()
                     .id(session.sessionID) // neue Sitzung → alle Eingaben leer
             }
-            .id(settings.design) // Design gewechselt → Oberfläche neu aufbauen
+            .id(settings.design + "|" + settings.appLanguage) // Design oder Sprache gewechselt → Oberfläche neu aufbauen
             .modifier(AppTextSize(steps: settings.textSize))
             .environmentObject(settings)
             .environmentObject(session)

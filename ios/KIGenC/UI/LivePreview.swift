@@ -84,10 +84,10 @@ struct LivePreviewView: View {
         NavigationStack {
             HTMLView(html: artifact.html, reload: reload)
                 .ignoresSafeArea(edges: .bottom)
-                .navigationTitle("Vorschau: \(artifact.title)")
+                .navigationTitle(L("Vorschau: \(artifact.title)"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L("Schließen")) { dismiss() } }
                     ToolbarItemGroup(placement: .primaryAction) {
                         Button { reload += 1 } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Neu laden")
                         Button {

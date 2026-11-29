@@ -58,7 +58,7 @@ struct MarkdownView: View {
             Text(inline(String(line.dropFirst(2)))).font(.title2.bold())
         } else if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("• ") {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("•").foregroundStyle(Theme.cyan)
+                Text(L("•")).foregroundStyle(Theme.cyan)
                 Text(inline(String(line.dropFirst(2))))
             }
             .padding(.leading, raw.hasPrefix("  ") ? 16 : 0)
@@ -101,7 +101,7 @@ struct CodeBlock: View {
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(Color.black.opacity(0.35))
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(code).font(.system(.footnote, design: .monospaced)).padding(10)
+                Text(L(code)).font(.system(.footnote, design: .monospaced)).padding(10)
             }
         }
         .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
@@ -121,7 +121,7 @@ struct GradientButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if busy { ProgressView().tint(Theme.onAccent) } else if let icon { Image(systemName: icon) }
-                Text(title).bold()
+                Text(L(title)).bold()
             }
             .frame(maxWidth: .infinity).padding(.vertical, 13)
             .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: Theme.corner))
@@ -137,7 +137,7 @@ struct ErrorCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            Text(message).font(.callout).textSelection(.enabled)
+            Text(L(message)).font(.callout).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -184,10 +184,10 @@ struct ExportMenu: View {
 
     var body: some View {
         Menu {
-            Button { make { try DocExport.docx(text) } } label: { Label("Word-Datei (.docx)", systemImage: "doc.richtext") }
-            Button { make { try DocExport.pdf(text) } } label: { Label("PDF", systemImage: "doc.text") }
+            Button { make { try DocExport.docx(text) } } label: { Label(L("Word-Datei (.docx)"), systemImage: "doc.richtext") }
+            Button { make { try DocExport.pdf(text) } } label: { Label(L("PDF"), systemImage: "doc.text") }
             if DocExport.hasTable(text) {
-                Button { make { try DocExport.xlsx(text) } } label: { Label("Tabelle als Excel (.xlsx)", systemImage: "tablecells") }
+                Button { make { try DocExport.xlsx(text) } } label: { Label(L("Tabelle als Excel (.xlsx)"), systemImage: "tablecells") }
             }
             Button {
                 make {
@@ -195,15 +195,15 @@ struct ExportMenu: View {
                     try text.write(to: url, atomically: true, encoding: .utf8)
                     return url
                 }
-            } label: { Label("Textdatei (.md)", systemImage: "doc.plaintext") }
+            } label: { Label(L("Textdatei (.md)"), systemImage: "doc.plaintext") }
         } label: {
             Image(systemName: "arrow.down.doc")
         }
         .accessibilityLabel("Als Datei (Word, PDF, Excel)")
         .sheet(item: $file) { f in ShareSheet(items: [f.url]) }
-        .alert("Datei konnte nicht erstellt werden", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) { error = nil }
-        } message: { Text(error ?? "") }
+        .alert(L("Datei konnte nicht erstellt werden"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(L("OK"), role: .cancel) { error = nil }
+        } message: { Text(L(error ?? "")) }
     }
 
     @MainActor
@@ -240,11 +240,11 @@ struct AttachmentBar: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 PhotosPicker(selection: $picks, maxSelectionCount: maxItems, matching: .any(of: [.images, .videos])) {
-                    Label("Fotos/Videos", systemImage: "photo.on.rectangle.angled")
+                    Label(L("Fotos/Videos"), systemImage: "photo.on.rectangle.angled")
                 }
-                Button { session.externalPickerActive = true; showCamera = true } label: { Label("Kamera", systemImage: "camera") }
+                Button { session.externalPickerActive = true; showCamera = true } label: { Label(L("Kamera"), systemImage: "camera") }
                 if allowFiles {
-                    Button { session.externalPickerActive = true; showFiles = true } label: { Label("Datei", systemImage: "paperclip") }
+                    Button { session.externalPickerActive = true; showFiles = true } label: { Label(L("Datei"), systemImage: "paperclip") }
                 }
                 if loading { ProgressView() }
             }
@@ -263,7 +263,7 @@ struct AttachmentBar: View {
                                     } else {
                                         VStack(spacing: 4) {
                                             Image(systemName: a.icon).font(.title3)
-                                            Text(a.name).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+                                            Text(L(a.name)).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
                                         }.padding(4)
                                     }
                                 }
@@ -283,7 +283,7 @@ struct AttachmentBar: View {
                     .padding(.top, 5)
                 }
             }
-            if let error { Text(error).font(.caption).foregroundStyle(.orange) }
+            if let error { Text(L(error)).font(.caption).foregroundStyle(.orange) }
         }
         .onChange(of: picks) { _, items in
             guard !items.isEmpty else { return }
@@ -391,8 +391,8 @@ struct NeedsKeyView: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "key.fill").font(.largeTitle).foregroundStyle(Theme.cyan)
-            Text("Mistral-Schlüssel fehlt").font(.headline)
-            Text("Trage deinen kostenlosen API-Schlüssel unter „Optionen“ ein (console.mistral.ai › API Keys).")
+            Text(L("Mistral-Schlüssel fehlt")).font(.headline)
+            Text(L("Trage deinen kostenlosen API-Schlüssel unter „Optionen“ ein (console.mistral.ai › API Keys)."))
                 .font(.callout).multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
         }
         .padding().card().padding()

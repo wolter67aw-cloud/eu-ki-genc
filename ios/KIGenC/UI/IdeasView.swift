@@ -31,7 +31,7 @@ struct IdeasView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Halte Gedanken fest – als Foto, Sprachmemo, Skizze oder Zeitkapsel. Die KI vergibt passende Schlagwörter, damit du alles wiederfindest.")
+                Text(L("Halte Gedanken fest – als Foto, Sprachmemo, Skizze oder Zeitkapsel. Die KI vergibt passende Schlagwörter, damit du alles wiederfindest."))
                     .font(.callout).foregroundStyle(Theme.secondaryText)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                     action("Moment", "camera") { editing = .moment }
@@ -43,7 +43,7 @@ struct IdeasView: View {
                 }
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryText)
-                    TextField("Suchen in Texten, Transkripten, Schlagwörtern …", text: $query)
+                    TextField(L("Suchen in Texten, Transkripten, Schlagwörtern …"), text: $query)
                     if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") } }
                 }
                 .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
@@ -52,7 +52,7 @@ struct IdeasView: View {
                         HStack(spacing: 6) {
                             ForEach(topTags, id: \.self) { t in
                                 Button { tagFilter = tagFilter == t ? nil : t } label: {
-                                    Text("#\(t)").font(.caption).padding(.horizontal, 10).padding(.vertical, 6)
+                                    Text(L("#\(t)")).font(.caption).padding(.horizontal, 10).padding(.vertical, 6)
                                         .background(tagFilter == t ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
                                         .foregroundStyle((tagFilter == t) ? Theme.onAccent : Theme.text)
                                 }
@@ -60,7 +60,7 @@ struct IdeasView: View {
                         }
                     }
                 }
-                if let lockedInfo { Text(lockedInfo).font(.callout).foregroundStyle(Theme.cyan) }
+                if let lockedInfo { Text(L(lockedInfo)).font(.callout).foregroundStyle(Theme.cyan) }
                 if shown.isEmpty {
                     Text(store.ideas.isEmpty ? "Noch keine Ideen gespeichert." : "Nichts gefunden.")
                         .foregroundStyle(Theme.secondaryText).padding(.vertical, 20)
@@ -87,7 +87,7 @@ struct IdeasView: View {
         Button(action: run) {
             VStack(spacing: 6) {
                 Image(systemName: icon).font(.title3).foregroundStyle(Theme.accentGradient)
-                Text(title).font(.caption).foregroundStyle(Theme.text)
+                Text(L(title)).font(.caption).foregroundStyle(Theme.text)
             }
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
@@ -109,13 +109,13 @@ struct IdeaRow: View {
                 Text(idea.locked ? "🔒" : idea.kind.emoji).font(.title2).frame(width: 56, height: 56).background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 10))
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(idea.title).font(.headline).lineLimit(1).foregroundStyle(Theme.text)
+                Text(L(idea.title)).font(.headline).lineLimit(1).foregroundStyle(Theme.text)
                 Text(idea.locked ? "Verschlossen bis \(idea.openAt!.formatted(date: .abbreviated, time: .shortened))"
                      : "\(idea.kind.label) · \(idea.createdAt.formatted(date: .abbreviated, time: .shortened))\(idea.mood.isEmpty ? "" : " · \(idea.mood)")")
                     .font(.caption).foregroundStyle(Theme.secondaryText)
-                if !idea.locked && !idea.text.isEmpty { Text(idea.text).font(.caption).lineLimit(2).foregroundStyle(Theme.text.opacity(0.85)) }
+                if !idea.locked && !idea.text.isEmpty { Text(L(idea.text)).font(.caption).lineLimit(2).foregroundStyle(Theme.text.opacity(0.85)) }
                 if store.tagging.contains(idea.id) {
-                    Text("Schlagwörter werden erstellt …").font(.caption2).foregroundStyle(Theme.cyan)
+                    Text(L("Schlagwörter werden erstellt …")).font(.caption2).foregroundStyle(Theme.cyan)
                 } else if !idea.locked && !idea.tags.isEmpty {
                     Text(idea.tags.map { "#\($0)" }.joined(separator: " ")).font(.caption2).foregroundStyle(Theme.cyan).lineLimit(1)
                 }
@@ -152,13 +152,13 @@ struct IdeaEditorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(intro).font(.callout).foregroundStyle(Theme.secondaryText)
+                Text(L(intro)).font(.callout).foregroundStyle(Theme.secondaryText)
                 if kind == .sketch {
                     SketchCanvas(drawing: $drawing).frame(height: verticalSizeClass == .compact ? 260 : 420).clipShape(RoundedRectangle(cornerRadius: 12))
                     HStack {
-                        Text("Werkzeuge erscheinen unten – Stift, Farben, Radierer.").font(.caption).foregroundStyle(Theme.secondaryText)
+                        Text(L("Werkzeuge erscheinen unten – Stift, Farben, Radierer.")).font(.caption).foregroundStyle(Theme.secondaryText)
                         Spacer()
-                        Button("Leeren") { drawing = PKDrawing() }.font(.callout)
+                        Button(L("Leeren")) { drawing = PKDrawing() }.font(.callout)
                     }
                 }
                 if kind == .memo {
@@ -170,8 +170,8 @@ struct IdeaEditorView: View {
                                   systemImage: recorder.recording ? "stop.circle.fill" : "mic.circle")
                         }
                         .buttonStyle(.borderedProminent).tint(recorder.recording ? .red : Theme.blue)
-                        if transcribing { ProgressView(); Text("Wird transkribiert …").font(.callout) }
-                        else if audioName != nil && !recorder.recording { Text("✓ Aufnahme bereit").foregroundStyle(Theme.cyan) }
+                        if transcribing { ProgressView(); Text(L("Wird transkribiert …")).font(.callout) }
+                        else if audioName != nil && !recorder.recording { Text(L("✓ Aufnahme bereit")).foregroundStyle(Theme.cyan) }
                     }
                     .onChange(of: recorder.recording) { _, rec in
                         if !rec && recorder.seconds > 0 { Task { await finishRecording() } }
@@ -179,23 +179,23 @@ struct IdeaEditorView: View {
                 }
                 if [.moment, .capsule, .note].contains(kind) {
                     HStack {
-                        PhotosPicker(selection: $pick, matching: .images) { Label("Bild/Screenshot", systemImage: "photo") }
-                        Button { session.externalPickerActive = true; showCamera = true } label: { Label("Kamera", systemImage: "camera") }
+                        PhotosPicker(selection: $pick, matching: .images) { Label(L("Bild/Screenshot"), systemImage: "photo") }
+                        Button { session.externalPickerActive = true; showCamera = true } label: { Label(L("Kamera"), systemImage: "camera") }
                     }
                     .buttonStyle(.bordered).tint(Theme.cyan)
                     if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 12)) }
                 }
-                TextField("Titel (optional)", text: $title)
+                TextField(L("Titel (optional)"), text: $title)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 TextField(kind == .memo ? "Transkript" : (kind == .sketch ? "Notiz zur Skizze (optional)" : "Text"), text: $text, axis: .vertical)
                     .lineLimit(kind == .sketch ? 2...5 : 4...12)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 if [.moment, .note, .memo].contains(kind) {
-                    Text("Stimmung").font(.subheadline.bold())
+                    Text(L("Stimmung")).font(.subheadline.bold())
                     HStack(spacing: 6) {
                         ForEach(moods, id: \.self) { m in
                             Button { mood = mood == m ? "" : m } label: {
-                                Text(m).font(.title2).padding(6)
+                                Text(L(m)).font(.title2).padding(6)
                                     .background(mood == m ? Theme.blue.opacity(0.6) : Theme.card, in: RoundedRectangle(cornerRadius: 10))
                             }
                         }
@@ -219,7 +219,7 @@ struct IdeaEditorView: View {
         .background(Theme.backgroundGradient.ignoresSafeArea())
         .navigationTitle(kind.label)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { if recorder.recording { recorder.stop() }; dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Abbrechen")) { if recorder.recording { recorder.stop() }; dismiss() } } }
         .onChange(of: pick) { _, item in
             Task { if let d = try? await item?.loadTransferable(type: Data.self), let img = UIImage(data: d) { image = img } }
         }
@@ -333,8 +333,8 @@ struct IdeaDetailView: View {
         if let idea = store.ideas.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("\(idea.kind.emoji) \(idea.title)").font(.title2.bold())
-                    Text("\(idea.kind.label) · \(idea.createdAt.formatted(date: .long, time: .shortened))\(idea.mood.isEmpty ? "" : " · Stimmung \(idea.mood)")")
+                    Text(L("\(idea.kind.emoji) \(idea.title)")).font(.title2.bold())
+                    Text(L("\(idea.kind.label) · \(idea.createdAt.formatted(date: .long, time: .shortened))\(idea.mood.isEmpty ? "" : " · Stimmung \(idea.mood)")"))
                         .font(.caption).foregroundStyle(Theme.secondaryText)
                     if let img = IdeaStore.image(idea) {
                         Image(uiImage: img).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
@@ -347,15 +347,15 @@ struct IdeaDetailView: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Schlagwörter").font(.subheadline.bold())
+                            Text(L("Schlagwörter")).font(.subheadline.bold())
                             Spacer()
                             if store.tagging.contains(idea.id) { ProgressView() } else {
-                                Button { var c = idea; c.tags = []; store.upsert(c); store.autoTag(c, settings: settings) } label: { Label("KI-Vorschläge", systemImage: "sparkles").font(.caption) }
+                                Button { var c = idea; c.tags = []; store.upsert(c); store.autoTag(c, settings: settings) } label: { Label(L("KI-Vorschläge"), systemImage: "sparkles").font(.caption) }
                             }
                         }
                         FlowTags(tags: idea.tags) { t in var c = idea; c.tags.removeAll { $0 == t }; store.upsert(c) }
                         HStack {
-                            TextField("Eigenes Schlagwort", text: $newTag).textInputAutocapitalization(.never)
+                            TextField(L("Eigenes Schlagwort"), text: $newTag).textInputAutocapitalization(.never)
                             Button {
                                 let t = newTag.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "#", with: "")
                                 if !t.isEmpty && !idea.tags.contains(t) { var c = idea; c.tags.append(t); store.upsert(c) }
@@ -371,13 +371,13 @@ struct IdeaDetailView: View {
                             Button { Task { await analyze(idea) } } label: { Label(idea.kind == .sketch ? "Skizze auswerten" : "KI auswerten", systemImage: "sparkles") }
                                 .buttonStyle(.borderedProminent).tint(Theme.blue).disabled(busy || !settings.hasKey)
                         }
-                        Button { showCross = true } label: { Label("Kreuzen", systemImage: "shuffle") }.buttonStyle(.bordered).disabled(store.available.count < 2)
+                        Button { showCross = true } label: { Label(L("Kreuzen"), systemImage: "shuffle") }.buttonStyle(.bordered).disabled(store.available.count < 2)
                         ShareLink(item: "\(idea.title)\n\n\(idea.text)\n\n\(idea.tags.map { "#\($0)" }.joined(separator: " "))") { Image(systemName: "square.and.arrow.up") }
                             .buttonStyle(.bordered)
                         Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.buttonStyle(.bordered)
                     }
                     .tint(Theme.cyan)
-                    if busy && analysis.isEmpty { ProgressView("KI wertet aus …") }
+                    if busy && analysis.isEmpty { ProgressView(L("KI wertet aus …")) }
                     if let error { ErrorCard(message: error) }
                     if !analysis.isEmpty {
                         VStack(alignment: .leading) { MarkdownView(text: analysis); if !busy { ResultActions(text: analysis, kind: "Ideen") } }.card()
@@ -386,15 +386,15 @@ struct IdeaDetailView: View {
                 .padding()
             }
             .background(Theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Idee")
+            .navigationTitle(L("Idee"))
             .navigationBarTitleDisplayMode(.inline)
             .onDisappear { player?.stop() }
             .sheet(isPresented: $showCross) { NavigationStack { IdeaCrossView(first: idea) }.preferredColorScheme(Theme.current.dark ? .dark : .light) }
-            .confirmationDialog("Idee löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Löschen", role: .destructive) { player?.stop(); store.delete(idea); dismiss() }
+            .confirmationDialog(L("Idee löschen?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button(L("Löschen"), role: .destructive) { player?.stop(); store.delete(idea); dismiss() }
             }
         } else {
-            Text("Nicht mehr vorhanden.").foregroundStyle(Theme.secondaryText)
+            Text(L("Nicht mehr vorhanden.")).foregroundStyle(Theme.secondaryText)
         }
     }
 
@@ -436,7 +436,7 @@ struct FlowTags: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 6)], alignment: .leading, spacing: 6) {
             ForEach(tags, id: \.self) { t in
                 Button { onRemove(t) } label: {
-                    HStack(spacing: 4) { Text("#\(t)").lineLimit(1); Image(systemName: "xmark").font(.caption2) }
+                    HStack(spacing: 4) { Text(L("#\(t)")).lineLimit(1); Image(systemName: "xmark").font(.caption2) }
                         .font(.caption).padding(.horizontal, 8).padding(.vertical, 5)
                         .background(Theme.blue.opacity(0.35), in: Capsule()).foregroundStyle(Theme.text)
                 }
@@ -462,13 +462,13 @@ struct IdeaCrossView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Zwei Ideen treffen aufeinander – die KI entwickelt daraus neue Ansätze. Ideal fürs Brainstorming.")
+                Text(L("Zwei Ideen treffen aufeinander – die KI entwickelt daraus neue Ansätze. Ideal fürs Brainstorming."))
                     .font(.callout).foregroundStyle(Theme.secondaryText)
                 slot("A", $a)
-                Text("×").font(.largeTitle).frame(maxWidth: .infinity)
+                Text(L("×")).font(.largeTitle).frame(maxWidth: .infinity)
                 slot("B", $b)
                 HStack {
-                    Button { random() } label: { Label("Zufällig", systemImage: "shuffle") }.buttonStyle(.bordered).tint(Theme.cyan)
+                    Button { random() } label: { Label(L("Zufällig"), systemImage: "shuffle") }.buttonStyle(.bordered).tint(Theme.cyan)
                     GradientButton(title: "Kreuzen", icon: "sparkles", busy: busy) { Task { await cross() } }
                         .disabled(a == nil || b == nil || a?.id == b?.id || !settings.hasKey)
                 }
@@ -488,9 +488,9 @@ struct IdeaCrossView: View {
             .padding()
         }
         .background(Theme.backgroundGradient.ignoresSafeArea())
-        .navigationTitle("Ideen-Kreuzung")
+        .navigationTitle(L("Ideen-Kreuzung"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Fertig")) { dismiss() } } }
         .onAppear {
             if let first { a = first; b = store.available.filter { $0.id != first.id }.randomElement() } else { random() }
         }
@@ -498,12 +498,12 @@ struct IdeaCrossView: View {
 
     private func slot(_ label: String, _ binding: Binding<Idea?>) -> some View {
         Menu {
-            ForEach(store.available) { i in Button("\(i.kind.emoji) \(i.title)") { binding.wrappedValue = i; result = ""; saved = false } }
+            ForEach(store.available) { i in Button(L("\(i.kind.emoji) \(i.title)")) { binding.wrappedValue = i; result = ""; saved = false } }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Idee \(label) · antippen zum Wechseln").font(.caption2).foregroundStyle(Theme.cyan)
+                Text(L("Idee \(label) · antippen zum Wechseln")).font(.caption2).foregroundStyle(Theme.cyan)
                 Text(binding.wrappedValue.map { "\($0.kind.emoji) \($0.title)" } ?? "Bitte wählen").font(.headline).foregroundStyle(Theme.text)
-                if let t = binding.wrappedValue?.text, !t.isEmpty { Text(t).font(.caption).lineLimit(3).foregroundStyle(Theme.secondaryText) }
+                if let t = binding.wrappedValue?.text, !t.isEmpty { Text(L(t)).font(.caption).lineLimit(3).foregroundStyle(Theme.secondaryText) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .multilineTextAlignment(.leading)

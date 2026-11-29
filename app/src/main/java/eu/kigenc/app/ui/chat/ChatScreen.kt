@@ -88,7 +88,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -177,13 +177,13 @@ fun ChatScreen(
 
     LaunchedEffect(state.error) {
         state.error?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showSnackbar(eu.kigenc.app.i18n.I18n.tr(it))
             vm.clearError()
         }
     }
     LaunchedEffect(state.notice) {
         state.notice?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showSnackbar(eu.kigenc.app.i18n.I18n.tr(it))
             vm.clearNotice()
         }
     }
@@ -293,7 +293,7 @@ fun ChatScreen(
                             pinScope.launch {
                                 snackbar.currentSnackbarData?.dismiss()
                                 snackbar.showSnackbar(
-                                    if (open.pinned) "Nicht mehr angeheftet" else "Im Verlauf unter „Angeheftet“ abgelegt"
+                                    eu.kigenc.app.i18n.I18n.tr(if (open.pinned) "Nicht mehr angeheftet" else "Im Verlauf unter „Angeheftet“ abgelegt")
                                 )
                             }
                         }) {

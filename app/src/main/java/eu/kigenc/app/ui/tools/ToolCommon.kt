@@ -27,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -158,7 +158,7 @@ fun ToolScaffold(
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         if (message != null) {
-            snackbar.showSnackbar(message)
+            snackbar.showSnackbar(eu.kigenc.app.i18n.I18n.tr(message))
             onMessageShown()
         }
     }

@@ -433,7 +433,7 @@ class CapsuleWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         )
         val n = NotificationCompat.Builder(ctx, KiApp.CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_update)
-            .setContentTitle("⏳ Deine Zeitkapsel ist offen")
+            .setContentTitle(eu.kigenc.app.i18n.I18n.tr("⏳ Deine Zeitkapsel ist offen"))
             .setContentText(title.ifBlank { "Werkzeuge → Ideen-Sammlung" })
             .setContentIntent(open)
             .setAutoCancel(true)

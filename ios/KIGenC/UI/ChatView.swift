@@ -304,7 +304,7 @@ struct ChatView: View {
                     messages
                 }
                 if let n = model.notice {
-                    Label(n, systemImage: "brain").font(.caption).foregroundStyle(Theme.cyan)
+                    Label(L(n), systemImage: "brain").font(.caption).foregroundStyle(Theme.cyan)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(Theme.card, in: Capsule())
                         .padding(.bottom, 4)
@@ -325,10 +325,10 @@ struct ChatView: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
-                        Picker("Modell", selection: $settings.chatModel) {
-                            ForEach(chatModels, id: \.self) { Text($0).tag($0) }
+                        Picker(L("Modell"), selection: $settings.chatModel) {
+                            ForEach(chatModels, id: \.self) { Text(L($0)).tag($0) }
                         }
-                        Toggle("Antworten vorlesen", isOn: $settings.autoSpeak)
+                        Toggle(L("Antworten vorlesen"), isOn: $settings.autoSpeak)
                     } label: { Image(systemName: "cpu") }
                     if !model.conversation.messages.isEmpty {
                         Button { model.togglePin() } label: {
@@ -368,14 +368,14 @@ struct ChatView: View {
         ScrollView {
             VStack(spacing: 16) {
                 Image(Theme.current.symbol ?? "Logo").resizable().scaledToFit().frame(width: 96, height: 96).clipShape(RoundedRectangle(cornerRadius: 22)).padding(.top, 30)
-                Text("Wie kann ich helfen?").font(.title2.bold())
+                Text(L("Wie kann ich helfen?")).font(.title2.bold())
                 // Projekt wählen (Anweisungen + Wissen für den neuen Chat)
                 Menu {
                     Button { model.selectProject(nil) } label: {
-                        if model.project == nil { Label("Ohne Projekt", systemImage: "checkmark") } else { Text("Ohne Projekt") }
+                        if model.project == nil { Label(L("Ohne Projekt"), systemImage: "checkmark") } else { Text(L("Ohne Projekt")) }
                     }
                     ForEach(projects.projects) { p in
-                        Button { model.selectProject(p) } label: { Label(p.name, systemImage: model.project?.id == p.id ? "checkmark" : "folder") }
+                        Button { model.selectProject(p) } label: { Label(L(p.name), systemImage: model.project?.id == p.id ? "checkmark" : "folder") }
                     }
                     Divider()
                     Button { showProjects = true } label: { Label(projects.projects.isEmpty ? "Projekt anlegen …" : "Projekte verwalten …", systemImage: "pencil") }
@@ -390,7 +390,7 @@ struct ChatView: View {
                 let pinned = store.conversations.filter { $0.pinned && !$0.messages.isEmpty }
                 if !pinned.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Angeheftet", systemImage: "pin.fill")
+                        Label(L("Angeheftet"), systemImage: "pin.fill")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.cyan)
                             .accessibilityAddTraits(.isHeader)
                         ForEach(pinned.prefix(6)) { c in
@@ -399,7 +399,7 @@ struct ChatView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(Theme.cyan)
-                                    Text(c.title).lineLimit(1).foregroundStyle(Theme.text)
+                                    Text(L(c.title)).lineLimit(1).foregroundStyle(Theme.text)
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.secondaryText)
                                 }
@@ -408,17 +408,17 @@ struct ChatView: View {
                             .accessibilityLabel("Angeheftete Unterhaltung öffnen: \(c.title)")
                         }
                         if pinned.count > 6 {
-                            Text("Weitere \(pinned.count - 6) im Verlauf").font(.caption).foregroundStyle(Theme.secondaryText)
+                            Text(L("Weitere \(pinned.count - 6) im Verlauf")).font(.caption).foregroundStyle(Theme.secondaryText)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Vorschläge").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondaryText)
+                    Text(L("Vorschläge")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(["Erkläre mir Quantencomputer in einfachen Worten", "Schreibe eine freundliche Absage-E-Mail", "Plane mir eine Woche gesunde Ernährung", "Erstelle ein Bild von einem Leuchtturm bei Sonnenuntergang im Aquarell-Stil", "Was ist auf diesem Foto zu sehen?"], id: \.self) { s in
                     Button { model.input = s; focused = true } label: {
-                        Text(s).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Theme.text)
+                        Text(L(s)).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Theme.text)
                     }
                     .card()
                 }
@@ -486,7 +486,7 @@ struct ChatView: View {
                     }
                 }
             }
-            if let e = dictation.error { Text(e).font(.caption).foregroundStyle(.orange) }
+            if let e = dictation.error { Text(L(e)).font(.caption).foregroundStyle(.orange) }
             HStack(alignment: .bottom, spacing: 10) {
                 Button { withAnimation { showAttach.toggle() } } label: {
                     Image(systemName: showAttach ? "xmark.circle" : "plus.circle").font(.title2)
@@ -496,25 +496,25 @@ struct ChatView: View {
                     Toggle(isOn: Binding(get: { model.webSearch }, set: { on in
                         model.webSearch = on; if on { model.codeRun = false; model.imageGen = false }
                         model.notice = on ? "Websuche an – Antworten mit aktuellen Quellen" : "Websuche aus"
-                    })) { Label("Websuche", systemImage: "globe") }
+                    })) { Label(L("Websuche"), systemImage: "globe") }
                     Toggle(isOn: Binding(get: { model.codeRun }, set: { on in
                         model.codeRun = on; if on { model.webSearch = false; model.imageGen = false }
                         model.notice = on ? "Code ausführen an – die KI rechnet mit echtem Python-Code (auch Diagramme)" : "Code ausführen aus"
-                    })) { Label("Code ausführen", systemImage: "function") }
+                    })) { Label(L("Code ausführen"), systemImage: "function") }
                     Toggle(isOn: Binding(get: { model.thinking }, set: { on in
                         model.thinking = on
                         model.notice = on ? "Gründlich nachdenken an – Antworten dauern etwas länger" : "Gründlich nachdenken aus"
-                    })) { Label("Gründlich nachdenken", systemImage: "brain") }
+                    })) { Label(L("Gründlich nachdenken"), systemImage: "brain") }
                     Toggle(isOn: Binding(get: { model.imageGen }, set: { on in
                         model.imageGen = on; if on { model.webSearch = false; model.codeRun = false }
                         model.notice = on ? "Bild erzeugen an – beschreibe, was die KI malen soll" : "Bild erzeugen aus"
-                    })) { Label("Bild erzeugen", systemImage: "paintbrush") }
+                    })) { Label(L("Bild erzeugen"), systemImage: "paintbrush") }
                     Picker(selection: Binding(get: { settings.answerStyle }, set: { id in
                         settings.answerStyle = id
                         model.notice = "Antwortstil: \(AppSettings.answerStyles.first { $0.id == id }?.name ?? "Normal")"
                     })) {
-                        ForEach(AppSettings.answerStyles, id: \.id) { Text($0.name).tag($0.id) }
-                    } label: { Label("Antwortstil", systemImage: "textformat") }
+                        ForEach(AppSettings.answerStyles, id: \.id) { Text(L($0.name)).tag($0.id) }
+                    } label: { Label(L("Antwortstil"), systemImage: "textformat") }
                     .pickerStyle(.menu)
                 } label: {
                     Image(systemName: "slider.horizontal.3").font(.title2)
@@ -566,19 +566,19 @@ struct ChatView: View {
                     .padding(8)
                     .background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 14))
                     .accessibilityLabel("Text der Nachricht")
-                Text("Die KI antwortet neu; spätere Nachrichten dieser Unterhaltung werden ersetzt.")
+                Text(L("Die KI antwortet neu; spätere Nachrichten dieser Unterhaltung werden ersetzt."))
                     .font(.caption).foregroundStyle(Theme.secondaryText)
             }
             .padding()
             .background(Theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Nachricht bearbeiten")
+            .navigationTitle(L("Nachricht bearbeiten"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { editing = nil }
+                    Button(L("Abbrechen")) { editing = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Senden") {
+                    Button(L("Senden")) {
                         model.editAndResend(id: m.id, newText: editText, settings: settings)
                         editing = nil
                     }
@@ -594,7 +594,7 @@ struct ChatView: View {
         Button(action: off) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                Text(title)
+                Text(L(title))
                 Image(systemName: "xmark")
             }
             .font(.caption).padding(.horizontal, 10).padding(.vertical, 5)
@@ -619,9 +619,9 @@ struct ChatView: View {
                 let list = filteredHistory
                 let q = historyQuery.trimmingCharacters(in: .whitespacesAndNewlines)
                 if store.conversations.isEmpty {
-                    Text("Noch keine gespeicherten Chats.").foregroundStyle(Theme.secondaryText)
+                    Text(L("Noch keine gespeicherten Chats.")).foregroundStyle(Theme.secondaryText)
                 } else if list.isEmpty {
-                    Text("Nichts gefunden.").foregroundStyle(Theme.secondaryText)
+                    Text(L("Nichts gefunden.")).foregroundStyle(Theme.secondaryText)
                 } else if !q.isEmpty {
                     Text(list.count == 1 ? "1 Unterhaltung gefunden" : "\(list.count) Unterhaltungen gefunden")
                         .font(.caption).foregroundStyle(Theme.secondaryText)
@@ -644,12 +644,12 @@ struct ChatView: View {
                                             Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.cyan)
                                                 .accessibilityLabel("Angeheftet")
                                         }
-                                        Text(c.title).lineLimit(1).foregroundStyle(Theme.text)
+                                        Text(L(c.title)).lineLimit(1).foregroundStyle(Theme.text)
                                     }
                                     Text((projects.byID(c.projectID).map { "Projekt „\($0.name)“ · " } ?? "") + c.updated.formatted(date: .abbreviated, time: .shortened))
                                         .font(.caption).foregroundStyle(Theme.secondaryText)
                                     if let hit = Self.snippet(in: c, query: q) {
-                                        Text(hit).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(2)
+                                        Text(L(hit)).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(2)
                                     }
                                 }
                             }
@@ -664,7 +664,7 @@ struct ChatView: View {
                             }
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) { store.delete(c.id) } label: {
-                                    Label("Löschen", systemImage: "trash")
+                                    Label(L("Löschen"), systemImage: "trash")
                                 }
                             }
                             .contextMenu {
@@ -674,21 +674,21 @@ struct ChatView: View {
                                     Label(c.pinned ? "Lösen (nicht mehr angeheftet)" : "Anheften", systemImage: c.pinned ? "pin.slash" : "pin")
                                 }
                                 Button(role: .destructive) { store.delete(c.id) } label: {
-                                    Label("Löschen", systemImage: "trash")
+                                    Label(L("Löschen"), systemImage: "trash")
                                 }
                             }
                         }
                     } header: {
-                        Text(group.title).accessibilityAddTraits(.isHeader)
+                        Text(L(group.title)).accessibilityAddTraits(.isHeader)
                     }
                 }
             }
             .clearListBackground()
             .searchable(text: $historyQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Verlauf durchsuchen …")
-            .navigationTitle("Verlauf")
+            .navigationTitle(L("Verlauf"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { showHistory = false } }
-                ToolbarItem(placement: .destructiveAction) { Button("Alle löschen", role: .destructive) { store.clear() }.disabled(store.conversations.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Fertig")) { showHistory = false } }
+                ToolbarItem(placement: .destructiveAction) { Button(L("Alle löschen"), role: .destructive) { store.clear() }.disabled(store.conversations.isEmpty) }
             }
         }
         .preferredColorScheme(Theme.current.dark ? .dark : .light)
@@ -778,10 +778,10 @@ struct MessageRow: View {
                                     .accessibilityLabel("Bild \(i + 1) – lange drücken zum Teilen oder Sichern")
                                     .contextMenu {
                                         ShareLink(item: Image(uiImage: img), preview: SharePreview("KI-GenC Bild", image: Image(uiImage: img))) {
-                                            Label("Teilen", systemImage: "square.and.arrow.up")
+                                            Label(L("Teilen"), systemImage: "square.and.arrow.up")
                                         }
                                         Button { UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil) } label: {
-                                            Label("In Fotos sichern", systemImage: "square.and.arrow.down")
+                                            Label(L("In Fotos sichern"), systemImage: "square.and.arrow.down")
                                         }
                                     }
                             }
@@ -799,11 +799,11 @@ struct MessageRow: View {
                     }
                     if message.role == "assistant" {
                         if message.text.isEmpty && busy {
-                            HStack(spacing: 8) { ProgressView(); Text("denkt nach …").foregroundStyle(Theme.secondaryText) }
+                            HStack(spacing: 8) { ProgressView(); Text(L("denkt nach …")).foregroundStyle(Theme.secondaryText) }
                         } else if message.isError {
                             ErrorCard(message: message.text)
                             if let onRegenerate {
-                                Button(action: onRegenerate) { Label("Erneut versuchen", systemImage: "arrow.clockwise") }
+                                Button(action: onRegenerate) { Label(L("Erneut versuchen"), systemImage: "arrow.clockwise") }
                                     .font(.callout).foregroundStyle(Theme.cyan)
                             }
                         } else {
@@ -820,7 +820,7 @@ struct MessageRow: View {
                             }
                         }
                     } else {
-                        Text(message.text).textSelection(.enabled)
+                        Text(L(message.text)).textSelection(.enabled)
                     }
                 }
                 .padding(12)
@@ -830,7 +830,7 @@ struct MessageRow: View {
             if message.role == "user", let onEdit {
                 HStack {
                     Spacer()
-                    Button(action: onEdit) { Label("Bearbeiten", systemImage: "pencil") }
+                    Button(action: onEdit) { Label(L("Bearbeiten"), systemImage: "pencil") }
                         .font(.caption).foregroundStyle(Theme.cyan)
                         .accessibilityLabel("Eigene Nachricht bearbeiten und neu senden")
                 }

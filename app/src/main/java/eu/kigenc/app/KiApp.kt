@@ -35,6 +35,7 @@ class KiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ErrorLog.init(this)
+        eu.kigenc.app.i18n.I18n.init(this)
         settings = SettingsRepository(this)
         chatStore = ChatStore(this)
         updates = UpdateManager(this)

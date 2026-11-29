@@ -51,14 +51,14 @@ struct WhatsNewView: View {
         NavigationStack {
             List {
                 if entries.isEmpty {
-                    Text("Für diese Version liegt keine Liste der Neuerungen vor.")
+                    Text(L("Für diese Version liegt keine Liste der Neuerungen vor."))
                         .foregroundStyle(Theme.secondaryText)
                         .listRowBackground(Theme.card)
                 }
                 ForEach(entries) { e in
                     Section {
                         ForEach(e.items, id: \.self) { item in
-                            Label(item, systemImage: "sparkle")
+                            Label(L(item), systemImage: "sparkle")
                                 .foregroundStyle(Theme.text)
                         }
                     } header: {
@@ -71,7 +71,7 @@ struct WhatsNewView: View {
             .navigationTitle(entries.count == 1 ? "Neu in \(entries[0].version)" : "Das ist neu")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Alles klar", action: onDone) }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Alles klar"), action: onDone) }
             }
         }
     }

@@ -28,7 +28,7 @@ struct CodeContent: View {
                         HStack {
                             ForEach(modes, id: \.self) { m in
                                 Button { mode = m } label: {
-                                    Text(m).font(.callout).padding(.horizontal, 12).padding(.vertical, 8)
+                                    Text(L(m)).font(.callout).padding(.horizontal, 12).padding(.vertical, 8)
                                         .background(mode == m ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
                                         .foregroundStyle((mode == m) ? Theme.onAccent : Theme.text)
                                 }
@@ -36,9 +36,9 @@ struct CodeContent: View {
                         }
                     }
                     HStack {
-                        Picker(mode == "Umwandeln" ? "Zielsprache" : "Sprache", selection: $language) { ForEach(languages, id: \.self) { Text($0) } }
+                        Picker(mode == "Umwandeln" ? "Zielsprache" : "Sprache", selection: $language) { ForEach(languages, id: \.self) { Text(L($0)) } }
                         Spacer()
-                        Picker("Modell", selection: $settings.codeModel) { ForEach(AppSettings.defaultCodeModels, id: \.self) { Text($0) } }
+                        Picker(L("Modell"), selection: $settings.codeModel) { ForEach(AppSettings.defaultCodeModels, id: \.self) { Text(L($0)) } }
                     }
                     .tint(Theme.cyan)
                     TextField(mode == "Erstellen" || mode == "Automation" ? "Was soll das Programm tun?" : "Code hier einfügen …", text: $input, axis: .vertical)
@@ -50,7 +50,7 @@ struct CodeContent: View {
                     AttachmentBar(attachments: $attachments)
                     GradientButton(title: busy ? "Arbeitet …" : mode, icon: "chevron.left.forwardslash.chevron.right", busy: busy) { run() }
                         .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty || !settings.hasKey)
-                    if busy { Button("Abbrechen") { task?.cancel(); busy = false }.frame(maxWidth: .infinity) }
+                    if busy { Button(L("Abbrechen")) { task?.cancel(); busy = false }.frame(maxWidth: .infinity) }
                     if let error { ErrorCard(message: error) }
                     if !result.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
@@ -64,7 +64,7 @@ struct CodeContent: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Code")
+            .navigationTitle(L("Code"))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { if input.isEmpty && !initialInput.isEmpty { input = initialInput } }
     }

@@ -74,7 +74,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -122,7 +122,7 @@ fun StudioScreen(vm: StudioViewModel, modifier: Modifier = Modifier) {
 
     LaunchedEffect(state.error) {
         state.error?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showSnackbar(eu.kigenc.app.i18n.I18n.tr(it))
             vm.clearError()
         }
     }
@@ -182,7 +182,7 @@ private fun TextStudio(
     var reportText by remember { mutableStateOf<String?>(null) }
     reportText?.let { ReportDialog(contentExcerpt = it, kind = "Text", onDismiss = { reportText = null }) }
     var targetLanguage by rememberSaveable { mutableStateOf("Englische") }
-    var speechLang by rememberSaveable { mutableStateOf("de-DE") }
+    var speechLang by rememberSaveable { mutableStateOf(eu.kigenc.app.i18n.I18n.speechTag()) }
 
     LazyColumn(
         contentPadding = PaddingValues(

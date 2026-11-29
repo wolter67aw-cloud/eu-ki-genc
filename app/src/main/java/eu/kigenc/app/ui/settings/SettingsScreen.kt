@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -67,7 +68,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import eu.kigenc.app.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material3.TopAppBar
@@ -158,9 +159,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             busyBackup = "Sicherung wird erstellt …"
             val result = runCatching { BackupManager.export(context, app.settings, uri) }
             busyBackup = null
-            Toast.makeText(
-                context,
-                result.fold({ "Sicherung gespeichert ($it Dateien)." }, { "Sicherung fehlgeschlagen: ${it.report("Sicherung")}" }),
+            Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr(result.fold({ "Sicherung gespeichert ($it Dateien)." }, { "Sicherung fehlgeschlagen: ${it.report("Sicherung")}" })),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -347,6 +346,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         scope.launch { app.settings.setDynamicColor(it) }
                     }
                 }
+            }
+            item {
+                LanguageChooser()
             }
             item {
                 TextSizeChooser(settings.textSize) { step -> scope.launch { app.settings.setTextSize(step) } }
@@ -707,11 +709,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         val result = runCatching { BackupManager.import(context, app.settings, uri) }
                         busyBackup = null
                         result.onSuccess {
-                            Toast.makeText(context, "$it Dateien wiederhergestellt – die App startet neu.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr("$it Dateien wiederhergestellt – die App startet neu."), Toast.LENGTH_LONG).show()
                             delay(1500)
                             android.os.Process.killProcess(android.os.Process.myPid())
                         }.onFailure {
-                            Toast.makeText(context, "Wiederherstellen fehlgeschlagen: ${it.report("Wiederherstellen")}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr("Wiederherstellen fehlgeschlagen: ${it.report("Wiederherstellen")}"), Toast.LENGTH_LONG).show()
                         }
                     }
                 }) { Text("Wiederherstellen") }
@@ -764,7 +766,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     confirmDelete = false
                     scope.launch {
                         app.chatStore.deleteAll()
-                        Toast.makeText(context, "Alle Daten gelöscht – die App startet neu.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, eu.kigenc.app.i18n.I18n.tr("Alle Daten gelöscht – die App startet neu."), Toast.LENGTH_SHORT).show()
                         delay(1200)
                         android.os.Process.killProcess(android.os.Process.myPid())
                     }
@@ -783,6 +785,45 @@ private val IMAGE_PROVIDERS = listOf(
 )
 
 private fun imageProviderLabel(id: String) = IMAGE_PROVIDERS.firstOrNull { it.first == id }?.second ?: "Automatisch (empfohlen)"
+
+/** App-Sprache wählen (zehn europäische Sprachen oder Gerätesprache) – wirkt sofort, auch auf die KI-Antworten. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageChooser() {
+    val context = LocalContext.current
+    val current = eu.kigenc.app.i18n.I18n.choice
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Language, null)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("App-Sprache", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { heading() })
+                androidx.compose.material3.Text(
+                    "Sprache · Language · Langue · Lingua · Idioma",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+        ) {
+            eu.kigenc.app.i18n.I18n.LANGUAGES.forEach { (id, name) ->
+                androidx.compose.material3.FilterChip(
+                    selected = id == current,
+                    onClick = { eu.kigenc.app.i18n.I18n.setLanguage(context, id) },
+                    // Sprachnamen nicht übersetzen – außer „Gerätesprache“
+                    label = { if (id == "system") Text(name) else androidx.compose.material3.Text(name) },
+                )
+            }
+        }
+        Text(
+            "Gilt für die ganze App und die Antworten der KI.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+        )
+    }
+}
 
 /** Schriftgröße der App wählen (zusätzlich zur Schriftgröße des Geräts) – mit Beispieltext. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
