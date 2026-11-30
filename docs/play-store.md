@@ -30,7 +30,7 @@ STUDIO
 WERKZEUGE
 • Foto-Editor: verbessern, Filter, mehrere Fotos zusammenfügen, KI-Bearbeitung
 • Video: analysieren und Diashows aus deinen Fotos erstellen
-• Werbevideo: kurze Clips für Reels, TikTok und Status aus Fotos, Videos und Dateien – mit KI-Werbetexten, Musik und auf Wunsch KI-animierten Fotos (Runway)
+• Werbevideo: kurze Clips für Reels, TikTok und Status aus Fotos, Videos und Dateien – mit KI-Werbetexten und Musik
 • Audio-Transkription: Sprache in Text, Protokoll und Zusammenfassung
 • Daten-Analyse: Tabellen (CSV) auswerten, Statistiken und Prognosen
 • Aufgaben und Termine mit Erinnerung

@@ -11,6 +11,7 @@ import eu.kigenc.app.data.SettingsRepository
 import eu.kigenc.app.ui.components.TtsController
 import eu.kigenc.app.update.UpdateManager
 import eu.kigenc.app.update.UpdateWorker
+import kotlinx.coroutines.launch
 
 /** Application-Klasse – hält die app-weiten Dienste (einfacher Service-Locator). */
 class KiApp : Application() {
@@ -37,6 +38,8 @@ class KiApp : Application() {
         ErrorLog.init(this)
         eu.kigenc.app.i18n.I18n.init(this)
         settings = SettingsRepository(this)
+        // Runway wurde entfernt – einen früher eingetragenen Runway-Schlüssel nicht länger aufbewahren
+        memoryScope.launch { runCatching { settings.removeRunwayKey() } }
         chatStore = ChatStore(this)
         updates = UpdateManager(this)
 
