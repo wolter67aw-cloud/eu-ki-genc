@@ -2,14 +2,14 @@ import Foundation
 import CryptoKit
 import CommonCrypto
 
-/// Testversion: 12 persönliche Zugangscodes, gültig bis einschließlich 05.12.2026.
+/// Testversion: 12 persönliche Zugangscodes, gültig bis einschließlich 31.01.2027 (verlängert am 30.11.2026, vorher 05.12.2026).
 enum Beta {
     /// Testphase aktiv? (Für die spätere App-Store-Version auf `false` setzen.)
     static let isBeta = true
 
     static let expiresAt: Date = {
         var c = DateComponents()
-        c.year = 2026; c.month = 12; c.day = 5; c.hour = 23; c.minute = 59; c.second = 59
+        c.year = 2027; c.month = 1; c.day = 31; c.hour = 23; c.minute = 59; c.second = 59
         c.timeZone = TimeZone(identifier: "Europe/Berlin")
         return Calendar(identifier: .gregorian).date(from: c) ?? Date.distantFuture
     }()

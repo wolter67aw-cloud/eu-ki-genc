@@ -48,4 +48,4 @@ Danach unter **Actions → iOS-App bauen → Run workflow** (Branch `main`) star
 3. KI-GenC öffnen, persönlichen Zugangscode eingeben, Mistral-Schlüssel unter „Optionen“ eintragen.
 4. Updates kommen über TestFlight (in TestFlight → KI-GenC → **Automatische Updates** einschalten).
 
-Die Testversion sperrt sich am **05.12.2026** automatisch.
+Die Testversion sperrt sich am **31.01.2027** automatisch (bis 30.11.2026 war es der 05.12.2026).
