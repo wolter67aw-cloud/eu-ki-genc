@@ -375,7 +375,7 @@ struct StartView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if model.category != nil {
-                    ToolbarItem(placement: .topBarLeading) { Button { model.choose(nil) } label: { Image(systemName: "chevron.left") } }
+                    ToolbarItem(placement: .topBarLeading) { Button { model.choose(nil) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Zurück zu den Kategorien") }
                     ToolbarItem(placement: .topBarTrailing) { Button(L("Neu")) { model.reset() } }
                 }
             }
@@ -387,7 +387,7 @@ struct StartView: View {
             HStack(spacing: 12) {
                 Image(Theme.current.symbol ?? "Logo").resizable().scaledToFit().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Was möchtest du machen?")).font(.title3.bold())
+                    Text(L("Was möchtest du machen?")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                     Text(L("Beschreib es in eigenen Worten – oder wähle unten Schritt für Schritt.")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
             }
@@ -400,6 +400,7 @@ struct StartView: View {
                 } label: {
                     Image(systemName: dictation.listening ? "mic.fill" : "mic").font(.title3).foregroundStyle(dictation.listening ? .red : Theme.cyan)
                 }
+                .accessibilityLabel(dictation.listening ? "Spracheingabe beenden" : "Spracheingabe (Mikrofon)")
             }
             .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
             if dictation.listening { Text(dictation.transcript.isEmpty ? "Ich höre zu …" : dictation.transcript).font(.callout).foregroundStyle(Theme.cyan) }
@@ -409,7 +410,7 @@ struct StartView: View {
             .disabled(model.wish.trimmingCharacters(in: .whitespaces).isEmpty)
             if let e = model.error { ErrorCard(message: e) }
             if !model.recent.isEmpty { recentSection }
-            Text(L("Oder Schritt für Schritt")).font(.subheadline.bold()).foregroundStyle(Theme.cyan).padding(.top, 4)
+            Text(L("Oder Schritt für Schritt")).font(.subheadline.bold()).foregroundStyle(Theme.cyan).padding(.top, 4).accessibilityAddTraits(.isHeader)
             // Spaltenzahl passt sich der Breite an (hochkant 3, quer mehr)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
                 ForEach(startCategories) { c in
@@ -427,7 +428,7 @@ struct StartView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label(L("Zuletzt genutzt"), systemImage: "clock.arrow.circlepath").font(.subheadline.bold()).foregroundStyle(Theme.cyan)
+                Label(L("Zuletzt genutzt"), systemImage: "clock.arrow.circlepath").font(.subheadline.bold()).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if model.recent.contains(where: { !$0.isPinned }) {
                     Button(L("Leeren")) { withAnimation { model.clearRecent() } }.font(.caption)
@@ -605,7 +606,7 @@ struct StartView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     MarkdownView(text: model.result)
                     if !model.sources.isEmpty {
-                        Text(L("Quellen")).font(.headline)
+                        Text(L("Quellen")).font(.headline).accessibilityAddTraits(.isHeader)
                         ForEach(model.sources, id: \.1) { t, u in if let url = URL(string: u) { Link(t, destination: url).font(.callout).lineLimit(2) } }
                     }
                     if !model.busy { ResultActions(text: model.result, kind: c.title) }

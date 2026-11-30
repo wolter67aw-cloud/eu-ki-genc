@@ -64,6 +64,11 @@ import eu.kigenc.app.ui.components.shareImage
 import eu.kigenc.app.ui.components.shareText
 import java.io.File
 import java.util.Calendar
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import eu.kigenc.app.ui.components.asHeading
 
 @Composable
 fun IdeasScreen(vm: IdeasViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -359,6 +364,7 @@ private fun pickDate(context: Context, onPicked: (Long) -> Unit) {
 }
 
 private val PEN_COLORS = listOf(Color.Black, Color(0xFF1E5BD8), Color(0xFFD93025), Color(0xFF188038), Color(0xFFF29900), Color(0xFF8B5CF6), Color(0xFF22C3F5))
+private val PEN_COLOR_NAMES = listOf("Schwarz", "Blau", "Rot", "Grün", "Orange", "Violett", "Hellblau")
 
 @Composable
 private fun SketchPad(vm: IdeasViewModel, modifier: Modifier = Modifier) {
@@ -403,11 +409,12 @@ private fun SketchPad(vm: IdeasViewModel, modifier: Modifier = Modifier) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PEN_COLORS.forEach { c ->
+            PEN_COLORS.forEachIndexed { i, c ->
                 Box(
                     Modifier.size(28.dp).clip(CircleShape).background(c)
                         .border(if (c == color && !eraser) 3.dp else 1.dp, if (c == color && !eraser) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
-                        .clickable { color = c; eraser = false }
+                        .selectable(selected = c == color && !eraser, role = Role.RadioButton) { color = c; eraser = false }
+                        .semantics { contentDescription = "Stiftfarbe " + PEN_COLOR_NAMES.getOrElse(i) { "${i + 1}" } }
                 )
             }
         }
@@ -450,7 +457,7 @@ private fun IdeaDetail(vm: IdeasViewModel, id: String, inner: PaddingValues) {
     LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
         item {
             Column {
-            Text("${idea.kind.emoji} ${idea.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("${idea.kind.emoji} ${idea.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
             Text(
                 "${idea.kind.label} · ${formatDate(idea.createdAt)}" + (if (idea.mood.isNotBlank()) " · Stimmung ${idea.mood}" else "") +
                     (idea.openAt?.let { " · geöffnet am ${formatDate(it)}" } ?: ""),
@@ -514,8 +521,8 @@ private fun IdeaDetail(vm: IdeasViewModel, id: String, inner: PaddingValues) {
                 OutlinedButton(onClick = {
                     if (image != null && idea.text.isBlank()) context.shareImage(image)
                     else context.shareText("${idea.title}\n\n${idea.text}\n\n${idea.tags.joinToString(" ") { "#$it" }}")
-                }) { Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)) }
-                OutlinedButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp)) }
+                }) { Icon(Icons.Outlined.Share, "Idee teilen", Modifier.size(18.dp)) }
+                OutlinedButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Idee löschen", Modifier.size(18.dp)) }
             }
         }
         if (output.isNotEmpty() || busy) {

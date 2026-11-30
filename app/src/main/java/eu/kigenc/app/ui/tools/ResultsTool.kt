@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import eu.kigenc.app.ui.components.asHeading
 
 class ResultsViewModel(app: KiApp) : AiToolViewModel(app) {
     val results = MutableStateFlow<List<SavedResult>>(emptyList())
@@ -60,7 +61,7 @@ fun ResultsScreen(vm: ResultsViewModel, onBack: () -> Unit, modifier: Modifier =
     ToolScaffold(if (current == null) "Gespeicherte Ergebnisse" else current.tool, { if (open != null) { open = null } else { onBack() } }, modifier) { inner ->
         LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
             if (current != null) {
-                item { Text(current.title, style = MaterialTheme.typography.titleMedium) }
+                item { Text(current.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading()) }
                 item { Text(fmt.format(Date(current.createdAt)), style = MaterialTheme.typography.labelSmall) }
                 item { ResultCard(current.text, false, "saved-${current.id}") }
             } else {

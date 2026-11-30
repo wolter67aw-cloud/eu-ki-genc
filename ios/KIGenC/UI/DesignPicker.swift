@@ -8,8 +8,15 @@ struct DesignPicker: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(AppDesign.all) { d in
-                    Button { selected = d.id } label: { DesignCard(design: d, selected: d.id == selected) }
+                    Button { selected = d.id } label: {
+                        DesignCard(design: d, selected: d.id == selected)
+                            // VoiceOver: nur Name + Beschreibung statt aller Vorschau-Texte
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(L(d.name))
+                            .accessibilityHint(L(d.tagline))
+                    }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(d.id == selected ? .isSelected : [])
                 }
             }
             .padding(.vertical, 4)

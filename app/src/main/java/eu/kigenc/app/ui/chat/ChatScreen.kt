@@ -141,6 +141,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import eu.kigenc.app.ui.components.asHeading
 
 /** Inhalte, die per „Teilen“ aus anderen Apps kommen. */
 data class SharedContent(val text: String?, val imageUri: Uri?)
@@ -416,7 +417,7 @@ fun ChatScreen(
     if (showHistory) {
         ModalBottomSheet(onDismissRequest = { showHistory = false }) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Verlauf", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text("Verlauf", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
                 if (!isCode) {
                     TextButton(onClick = { showHistory = false; showProjects = true }) { Text("Projekte") }
                 }
@@ -612,7 +613,8 @@ private fun EmptyState(
         Text(
             if (isCode) "Was sollen wir programmieren?" else "Wie kann ich helfen?",
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.asHeading()
         )
         Spacer(Modifier.height(6.dp))
         Text(

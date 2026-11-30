@@ -50,6 +50,7 @@ import eu.kigenc.app.data.AppSettings
 import eu.kigenc.app.data.report
 import eu.kigenc.app.ui.theme.AppBackground
 import kotlinx.coroutines.launch
+import eu.kigenc.app.ui.components.asHeading
 
 /** Einrichtungs-Assistent beim ersten Start: Schlüssel, Modell, Bildgenerator. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -95,7 +96,7 @@ fun OnboardingDialog(onDone: () -> Unit) {
                     when (step) {
                         0 -> {
                             Image(painterResource(R.drawable.logo_kigenc), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally))
-                            Text("Willkommen bei KI-GenC", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Willkommen bei KI-GenC", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                             // Sprache gleich am Anfang wählen (wirkt sofort)
                             androidx.compose.material3.Text("Sprache · Language", style = MaterialTheme.typography.labelLarge)
                             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -114,7 +115,7 @@ fun OnboardingDialog(onDone: () -> Unit) {
                             )
                         }
                         1 -> {
-                            Text("1. Mistral-Schlüssel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text("1. Mistral-Schlüssel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                             Text(
                                 "KI-GenC nutzt Mistral AI (Server in der EU). Dafür brauchst du einen eigenen, kostenlosen Schlüssel:\n" +
                                     "• console.mistral.ai öffnen und anmelden\n" +
@@ -151,7 +152,7 @@ fun OnboardingDialog(onDone: () -> Unit) {
                             }
                         }
                         2 -> {
-                            Text("2. KI-Modell", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text("2. KI-Modell", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                             listOf(
                                 Triple("mistral-small-latest", "Mistral Small (empfohlen)", "Schnell und sparsam – ideal für den Gratis-Tarif, versteht auch Bilder."),
                                 Triple("mistral-medium-latest", "Mistral Medium", "Ausgewogen, etwas gründlicher."),
@@ -159,7 +160,7 @@ fun OnboardingDialog(onDone: () -> Unit) {
                             ).forEach { (id, title, desc) -> Choice(model == id, title, desc) { model = id } }
                         }
                         else -> {
-                            Text("3. Bildgenerator", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text("3. Bildgenerator", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                             listOf(
                                 Triple(AppSettings.IMAGE_AUTO, "Automatisch (empfohlen)", "Erst Mistral, sonst kostenlos über Pollinations."),
                                 Triple(AppSettings.IMAGE_POLLINATIONS, "Pollinations (kostenlos)", "Ohne Schlüssel, ca. 1 Bild pro 15 Sekunden."),

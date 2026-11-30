@@ -84,6 +84,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import eu.kigenc.app.data.report
+import eu.kigenc.app.ui.components.asHeading
 
 private const val MAX_PHOTOS = 10
 
@@ -567,10 +568,10 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                             Icon(Icons.Outlined.AutoFixHigh, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Auto")
                         }
                         OutlinedButton(onClick = vm::rotate) {
-                            Icon(Icons.AutoMirrored.Outlined.RotateRight, null, Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Outlined.RotateRight, "Foto drehen", Modifier.size(18.dp))
                         }
                         OutlinedButton(onClick = ::reset) {
-                            Icon(Icons.Outlined.Restore, null, Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Restore, "Einstellungen zurücksetzen", Modifier.size(18.dp))
                         }
                     }
                 }
@@ -630,7 +631,7 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                     }
                 item { HorizontalDivider() }
                 item {
-                    Text("KI-Neugestaltung", style = MaterialTheme.typography.titleMedium)
+                    Text("KI-Neugestaltung", style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
                     Text(
                         "Mit Black-Forest-Labs-Schlüssel (Optionen → Bildgenerator) wird dein echtes Foto bearbeitet – " +
                             "Gesichter bleiben erhalten, mehrere Fotos werden echt zu einem Bild kombiniert. Ohne Schlüssel malt " +

@@ -34,6 +34,7 @@ import eu.kigenc.app.KiApp
 import eu.kigenc.app.ai.MistralClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import eu.kigenc.app.ui.components.asHeading
 
 class ResearchViewModel(app: KiApp) : AiToolViewModel(app) {
     val sources = MutableStateFlow<List<Pair<String, String>>>(emptyList())
@@ -116,7 +117,7 @@ fun ResearchScreen(vm: ResearchViewModel, onBack: () -> Unit, modifier: Modifier
             }
             if (output.isNotEmpty()) item { ResultCard(output, busy, "research") }
             if (sources.isNotEmpty()) {
-                item { Text("Quellen", style = MaterialTheme.typography.titleSmall) }
+                item { Text("Quellen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading()) }
                 itemsIndexed(sources) { i, (title, url) ->
                     Text(
                         "${i + 1}. $title",

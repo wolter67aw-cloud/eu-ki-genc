@@ -136,7 +136,7 @@ struct ErrorCard: View {
     let message: String
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
             Text(L(message)).font(.callout).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,12 +155,17 @@ struct ResultActions: View {
     var body: some View {
         HStack(spacing: 18) {
             Button { UIPasteboard.general.string = text } label: { Image(systemName: "doc.on.doc") }
+                .accessibilityLabel("Kopieren")
             if let image {
                 ShareLink(item: Image(uiImage: image), preview: SharePreview("KI-GenC Bild", image: Image(uiImage: image))) { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Teilen")
                 Button { UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil); saved = true } label: { Image(systemName: saved ? "checkmark" : "square.and.arrow.down") }
+                    .accessibilityLabel(saved ? "Gespeichert" : "In Fotos speichern")
             } else if !text.isEmpty {
                 ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Teilen")
                 Button { speaker.speaking ? speaker.stop() : speaker.speak(text) } label: { Image(systemName: speaker.speaking ? "stop.circle" : "speaker.wave.2") }
+                    .accessibilityLabel(speaker.speaking ? "Vorlesen stoppen" : "Vorlesen")
             }
             if image == nil && !text.isEmpty { LivePreviewButton(text: text) }
             if image == nil && !text.isEmpty { ExportMenu(text: text) }
@@ -168,6 +173,7 @@ struct ResultActions: View {
                 ResultStore.shared.add(kind: kind, title: text.isEmpty ? kind : text, text: text, image: image?.jpegData(compressionQuality: 0.9))
                 saved = true
             } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark") }
+            .accessibilityLabel(saved ? "In Ergebnissen gespeichert" : "In Ergebnissen speichern")
         }
         .font(.callout)
         .foregroundStyle(Theme.cyan)
@@ -276,6 +282,7 @@ struct AttachmentBar: View {
                                 Button { attachments.removeAll { $0.id == a.id } } label: {
                                     Image(systemName: "xmark.circle.fill").foregroundStyle(.white, .black.opacity(0.7))
                                 }
+                                .accessibilityLabel("Anhang entfernen")
                                 .offset(x: 5, y: -5)
                             }
                         }

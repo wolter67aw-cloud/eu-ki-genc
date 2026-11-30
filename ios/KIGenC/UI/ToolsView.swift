@@ -100,6 +100,7 @@ struct PhotoEditorView: View {
                                             }
                                     }
                                     Button { removePhoto(i) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white, .black.opacity(0.7)) }
+                                        .accessibilityLabel("Foto \(i + 1) entfernen")
                                         .offset(x: 5, y: -5)
                                 }
                             }
@@ -127,7 +128,7 @@ struct PhotoEditorView: View {
 
                     if photos.count > 1 {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(L("Zu einem Bild zusammenfügen")).font(.headline)
+                            Text(L("Zu einem Bild zusammenfügen")).font(.headline).accessibilityAddTraits(.isHeader)
                             HStack(spacing: 8) {
                                 ForEach(CollageLayout.allCases, id: \.self) { l in
                                     Button { combine(l) } label: { Text(L(l.title)).font(.callout).frame(maxWidth: .infinity) }
@@ -141,7 +142,7 @@ struct PhotoEditorView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(L("KI-Bearbeitung")).font(.headline)
+                        Text(L("KI-Bearbeitung")).font(.headline).accessibilityAddTraits(.isHeader)
                         Text(settings.canEditFaithfully ? "Gesichtstreu mit FLUX Kontext – mehrere Fotos werden echt zu einem Bild kombiniert." : "Ohne Black-Forest-Labs-Schlüssel wird ein neues, ähnliches Bild erzeugt (Gesichter können abweichen). Tipp: Fotos zuerst oben „zusammenfügen“ – dann bleiben alle Personen original erhalten.")
                             .font(.caption).foregroundStyle(Theme.secondaryText)
                         if photos.count > 1 {
@@ -335,7 +336,7 @@ struct VideoToolView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(L("Video analysieren")).font(.headline)
+                Text(L("Video analysieren")).font(.headline).accessibilityAddTraits(.isHeader)
                 HStack {
                     PhotosPicker(selection: $pick, matching: .videos) { Label(L("Video wählen"), systemImage: "film") }
                     Button { session.externalPickerActive = true; showRecorder = true } label: { Label(L("Live aufnehmen"), systemImage: "record.circle") }
@@ -357,7 +358,7 @@ struct VideoToolView: View {
 
                 Divider().overlay(Theme.cyan.opacity(0.3)).padding(.vertical, 6)
 
-                Text(L("Diashow-Video erstellen")).font(.headline)
+                Text(L("Diashow-Video erstellen")).font(.headline).accessibilityAddTraits(.isHeader)
                 PhotosPicker(selection: $slidePicks, maxSelectionCount: 30, matching: .images) { Label(L("Fotos wählen (\(slidePicks.count))"), systemImage: "photo.stack") }
                     .buttonStyle(.bordered).tint(Theme.cyan)
                 HStack { Text(L("Sekunden pro Bild: \(Int(slideSeconds))")); Slider(value: $slideSeconds, in: 1...8, step: 1) }
@@ -550,7 +551,7 @@ struct TranscribeView: View {
                 if let error { ErrorCard(message: error) }
                 if !transcript.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(L("Transkript")).font(.headline)
+                        Text(L("Transkript")).font(.headline).accessibilityAddTraits(.isHeader)
                         Text(L(transcript)).textSelection(.enabled)
                         ResultActions(text: transcript, kind: "Transkript")
                         Button(L("Zusammenfassen")) { Task { await summarize() } }.disabled(busy)
@@ -648,7 +649,7 @@ struct ResearchView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         MarkdownView(text: answer)
                         if !sources.isEmpty {
-                            Text(L("Quellen")).font(.headline)
+                            Text(L("Quellen")).font(.headline).accessibilityAddTraits(.isHeader)
                             ForEach(sources, id: \.1) { title, url in
                                 if let u = URL(string: url) { Link(title, destination: u).font(.callout).lineLimit(2) }
                             }
@@ -838,6 +839,7 @@ struct TasksView: View {
                     HStack {
                         Button { store.toggle(t) } label: { Image(systemName: t.done ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.cyan) }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(t.done ? "Erledigt – als offen markieren" : "Offen – als erledigt markieren")
                         VStack(alignment: .leading) {
                             Text(L(t.title)).strikethrough(t.done).foregroundStyle(t.done ? Theme.secondaryText : Theme.text)
                             if let d = t.due { Text(d.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(d < Date() && !t.done ? .orange : Theme.secondaryText) }

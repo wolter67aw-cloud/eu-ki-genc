@@ -49,6 +49,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 import java.text.DateFormat
 import java.util.Date
+import eu.kigenc.app.ui.components.asHeading
 
 /** Testversion: 30 Tage gültig, nur mit einem von 12 persönlichen Zugangscodes nutzbar. */
 object Beta {
@@ -187,7 +188,7 @@ private fun BetaMessage(title: String, text: String) {
         verticalArrangement = Arrangement.Center
     ) {
         Image(painterResource(R.drawable.logo_kigenc), null, Modifier.size(110.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 20.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 20.dp).asHeading())
         Text(text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
     }
 }
@@ -207,7 +208,7 @@ private fun CodeEntry(onUnlocked: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Image(painterResource(R.drawable.logo_kigenc), null, Modifier.size(110.dp).padding(top = 24.dp))
-        Text("KI-GenC Testversion", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text("KI-GenC Testversion", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
         Text(
             "Schön, dass du testest! Diese Version ist bis ${Beta.expiryText()} gültig " +
                 "(noch ${Beta.daysLeft()} Tage). Bitte gib deinen persönlichen Zugangscode ein.",

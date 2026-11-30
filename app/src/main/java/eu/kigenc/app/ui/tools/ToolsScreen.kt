@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import eu.kigenc.app.app
+import eu.kigenc.app.ui.components.asHeading
 
 enum class Tool(val title: String, val subtitle: String, val icon: ImageVector, val group: String) {
     CODE("Code-Assistent", "Programme, Skripte und Automationen schreiben und erklären", Icons.Outlined.Code, "Entwicklung"),
@@ -141,7 +142,7 @@ private fun ToolsHub(modifier: Modifier, onOpen: (Tool) -> Unit) {
                 item {
                     Text(
                         group, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp).asHeading()
                     )
                 }
                 tools.forEach { t ->

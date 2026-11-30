@@ -32,6 +32,8 @@ import eu.kigenc.app.ui.theme.DESIGNS
 import eu.kigenc.app.ui.theme.DesignFont
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 /** Auswahl der App-Designs als „Synthesizer-Skins“ mit Live-Vorschau. */
 @Composable
@@ -64,7 +66,7 @@ private fun DesignCard(d: AppDesign, selected: Boolean, onClick: () -> Unit) {
                 .clip(shape)
                 .background(d.backgroundBrush)
                 .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else d.textMuted.copy(alpha = 0.35f), shape)
-                .clickable(onClick = onClick)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(10.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,7 +142,7 @@ fun AppIconPicker(currentId: String, onSelect: (eu.kigenc.app.data.AppIcon) -> U
             val selected = icon.id == currentId
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(72.dp).clickable { onSelect(icon) }
+                modifier = Modifier.width(72.dp).selectable(selected = selected, role = Role.RadioButton) { onSelect(icon) }
             ) {
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(icon.preview), icon.label,

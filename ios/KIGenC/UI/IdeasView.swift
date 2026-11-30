@@ -44,7 +44,7 @@ struct IdeasView: View {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryText)
                     TextField(L("Suchen in Texten, Transkripten, Schlagwörtern …"), text: $query)
-                    if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") } }
+                    if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel("Suche leeren") }
                 }
                 .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                 if !topTags.isEmpty {
@@ -333,7 +333,7 @@ struct IdeaDetailView: View {
         if let idea = store.ideas.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(L("\(idea.kind.emoji) \(idea.title)")).font(.title2.bold())
+                    Text(L("\(idea.kind.emoji) \(idea.title)")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(L("\(idea.kind.label) · \(idea.createdAt.formatted(date: .long, time: .shortened))\(idea.mood.isEmpty ? "" : " · Stimmung \(idea.mood)")"))
                         .font(.caption).foregroundStyle(Theme.secondaryText)
                     if let img = IdeaStore.image(idea) {
@@ -361,6 +361,7 @@ struct IdeaDetailView: View {
                                 if !t.isEmpty && !idea.tags.contains(t) { var c = idea; c.tags.append(t); store.upsert(c) }
                                 newTag = ""
                             } label: { Image(systemName: "plus.circle.fill") }
+                            .accessibilityLabel("Schlagwort hinzufügen")
                         }
                         .padding(8).background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 10))
                     }
@@ -374,7 +375,9 @@ struct IdeaDetailView: View {
                         Button { showCross = true } label: { Label(L("Kreuzen"), systemImage: "shuffle") }.buttonStyle(.bordered).disabled(store.available.count < 2)
                         ShareLink(item: "\(idea.title)\n\n\(idea.text)\n\n\(idea.tags.map { "#\($0)" }.joined(separator: " "))") { Image(systemName: "square.and.arrow.up") }
                             .buttonStyle(.bordered)
+                            .accessibilityLabel("Idee teilen")
                         Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }.buttonStyle(.bordered)
+                            .accessibilityLabel("Idee löschen")
                     }
                     .tint(Theme.cyan)
                     if busy && analysis.isEmpty { ProgressView(L("KI wertet aus …")) }

@@ -72,6 +72,7 @@ import eu.kigenc.app.data.report
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import eu.kigenc.app.ui.components.asHeading
 
 /** Auswahl „Projekt: … ▾“ in der leeren Chat-Ansicht. */
 @Composable
@@ -117,7 +118,7 @@ fun ProjectsSheet(onDismiss: () -> Unit, onChanged: () -> Unit, onUse: (Project)
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Projekte", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text("Projekte", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
                 Button(onClick = { creating = true }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Neu")
                 }
@@ -259,7 +260,7 @@ fun ProjectEditorDialog(initial: Project?, onDismiss: () -> Unit, onSaved: () ->
                     )
                 }
                 item {
-                    Text("Wissen", style = MaterialTheme.typography.titleMedium)
+                    Text("Wissen", style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
                     Text(
                         "Texte, PDFs, Word-Dateien oder Notizen – die KI kennt sie in jedem Chat dieses Projekts " +
                             "(bis ca. ${Project.MAX_CONTEXT / 1000}.000 Zeichen pro Anfrage). PDFs und Fotos werden einmalig von der KI abgeschrieben.",

@@ -86,6 +86,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import eu.kigenc.app.ui.components.asHeading
 
 data class TaskItem(
     val id: String = UUID.randomUUID().toString(),
@@ -308,7 +309,7 @@ fun TasksScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Mit KI planen", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding16())
+                        Text("Mit KI planen", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding16().asHeading())
                         OutlinedTextField(
                             value = aiText, onValueChange = { aiText = it },
                             placeholder = { Text("z. B. „Morgen 10 Uhr Zahnarzt, Freitag Steuererklärung, nächste Woche Mama anrufen“") },

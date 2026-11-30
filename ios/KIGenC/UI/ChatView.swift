@@ -322,6 +322,7 @@ struct ChatView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath") }
+                        .accessibilityLabel("Verlauf")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
@@ -330,6 +331,7 @@ struct ChatView: View {
                         }
                         Toggle(L("Antworten vorlesen"), isOn: $settings.autoSpeak)
                     } label: { Image(systemName: "cpu") }
+                    .accessibilityLabel("Modell und Vorlesen")
                     if !model.conversation.messages.isEmpty {
                         Button { model.togglePin() } label: {
                             Image(systemName: model.isPinned ? "pin.fill" : "pin")
@@ -491,6 +493,7 @@ struct ChatView: View {
                 Button { withAnimation { showAttach.toggle() } } label: {
                     Image(systemName: showAttach ? "xmark.circle" : "plus.circle").font(.title2)
                 }
+                .accessibilityLabel(showAttach ? "Anhänge schließen" : "Anhang hinzufügen")
                 // Werkzeuge wie bei Claude: Websuche, Code ausführen, Gründlich nachdenken, Antwortstil
                 Menu {
                     Toggle(isOn: Binding(get: { model.webSearch }, set: { on in
@@ -532,6 +535,7 @@ struct ChatView: View {
                             Button { session.externalPickerActive = true; showCamera = true } label: {
                                 Image(systemName: "camera").font(.title3).foregroundStyle(Theme.cyan)
                             }
+                            .accessibilityLabel("Foto aufnehmen")
                             .padding(.trailing, 10)
                             .accessibilityLabel("Foto aufnehmen")
                         }
@@ -542,12 +546,15 @@ struct ChatView: View {
                     Image(systemName: dictation.listening ? "mic.fill" : "mic").font(.title2)
                         .foregroundStyle(dictation.listening ? .red : Theme.cyan)
                 }
+                .accessibilityLabel(dictation.listening ? "Spracheingabe beenden" : "Spracheingabe (Mikrofon)")
                 if model.busy {
                     Button { model.stop() } label: { Image(systemName: "stop.circle.fill").font(.title) }
+                        .accessibilityLabel("Antwort abbrechen")
                 } else {
                     Button { focused = false; model.send(settings: settings) } label: {
                         Image(systemName: "arrow.up.circle.fill").font(.title)
                     }
+                    .accessibilityLabel("Senden")
                     .disabled(model.input.trimmingCharacters(in: .whitespaces).isEmpty && model.attachments.isEmpty)
                 }
             }

@@ -41,6 +41,7 @@ import eu.kigenc.app.ui.tools.ResultCard
 import eu.kigenc.app.ui.tools.Tool
 import eu.kigenc.app.ui.tools.toolPadding
 import java.util.Locale
+import eu.kigenc.app.ui.components.asHeading
 
 /**
  * Startseite: Hier beschreibt man in eigenen Worten (oder Schritt für Schritt), was man machen möchte.
@@ -102,7 +103,7 @@ private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Too
                 )
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Was möchtest du machen?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Was möchtest du machen?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                     Text("Beschreib es in eigenen Worten – oder wähle unten Schritt für Schritt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -142,7 +143,7 @@ private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Too
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                     Icon(Icons.Outlined.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(6.dp))
-                    Text("Zuletzt genutzt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Text("Zuletzt genutzt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).asHeading())
                     if (recent.any { !it.pinned }) TextButton(onClick = vm::clearRecent) { Text("Leeren") }
                 }
             }
@@ -198,7 +199,7 @@ private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Too
             }
         }
         item {
-            Text("Oder Schritt für Schritt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+            Text("Oder Schritt für Schritt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp).asHeading())
         }
         item {
             // Spaltenzahl passt sich der Breite an (hochkant 3, quer bis zu 6)
@@ -331,7 +332,7 @@ private fun StartDefine(vm: StartViewModel, cat: StartCategory, inner: PaddingVa
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { showPrompt = !showPrompt }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(onClickLabel = if (showPrompt) "Auftrag ausblenden" else "Auftrag anzeigen") { showPrompt = !showPrompt }) {
                         Icon(Icons.Outlined.Description, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Dein Auftrag an die KI" + if (custom != null) " (bearbeitet)" else "", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
