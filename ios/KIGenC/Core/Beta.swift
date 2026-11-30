@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import CommonCrypto
 
-/// Testversion: 12 persönliche Zugangscodes, gültig bis einschließlich 31.01.2027 (verlängert am 30.11.2026, vorher 05.12.2026).
+/// Testversion: persönliche Zugangscodes (12 gemeinsame mit Android + 11 nur iPhone), gültig bis einschließlich 31.01.2027 (verlängert am 30.11.2026, vorher 05.12.2026).
 enum Beta {
     /// Testphase aktiv? (Für die spätere App-Store-Version auf `false` setzen.)
     static let isBeta = true
