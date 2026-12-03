@@ -12,6 +12,9 @@ struct SettingsView: View {
     @State private var showWhatsNew = false
     @State private var showRevoke = false
     @State private var confirmDelete = false
+    @State private var codeInput = ""
+    @State private var codeError: String?
+    @State private var codeBusy = false
 
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -140,7 +143,30 @@ struct SettingsView: View {
                     Section(L("Testversion")) {
                         LabeledContent(L("Gültig bis"), value: Beta.expiryText)
                         LabeledContent(L("Verbleibend"), value: "\(Beta.daysLeft) Tage")
-                        if let c = Beta.storedCode { LabeledContent(L("Zugangscode"), value: c) }
+                        if let c = Beta.storedCode {
+                            LabeledContent(L("Zugangscode"), value: c)
+                        } else {
+                            // Freiwillig: schaltet den Test-Schlüssel frei (dann ist kein eigener Mistral-Schlüssel nötig)
+                            HStack(spacing: 4) {
+                                Text(L("KIG-")).font(.body.monospaced()).foregroundStyle(Theme.secondaryText)
+                                TextField(L("Tester-Zugangscode (optional)"), text: $codeInput)
+                                    .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                    .keyboardType(.asciiCapable).font(.body.monospaced())
+                            }
+                            Button {
+                                guard Beta.isValid(codeInput) else { codeError = "Dieser Code ist nicht gültig."; return }
+                                let c = codeInput
+                                Beta.store(c)
+                                codeError = nil; codeInput = ""; codeBusy = true
+                                Task {
+                                    _ = await Task.detached(priority: .userInitiated) { Beta.unlockSharedKey(c) }.value
+                                    codeBusy = false
+                                    settings.objectWillChange.send()
+                                }
+                            } label: { HStack { if codeBusy { ProgressView() }; Text(L("Code einlösen")) } }
+                            .disabled(codeInput.trimmingCharacters(in: .whitespaces).isEmpty || codeBusy)
+                            if let codeError { Text(L(codeError)).font(.caption).foregroundStyle(.orange) }
+                        }
                         ShareLink(item: feedbackText) { Label(L("Feedback senden"), systemImage: "paperplane") }
                         Text(L("Updates kommen automatisch über die TestFlight-App.")).font(.caption).foregroundStyle(Theme.secondaryText)
                     }

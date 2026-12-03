@@ -151,7 +151,7 @@ struct OnboardingView: View {
                     }
                     .card()
                 }
-                Text(L(Beta.sharedKey != nil ? "In der Testversion ist bereits ein Mistral-Schlüssel hinterlegt – du kannst sofort loslegen." : "Zum Start brauchst du einen kostenlosen API-Schlüssel von console.mistral.ai. Er wird unter „Optionen“ eingetragen."))
+                Text(L(Beta.sharedKey != nil ? "In der Testversion ist bereits ein Mistral-Schlüssel hinterlegt – du kannst sofort loslegen." : "Zum Start brauchst du einen kostenlosen API-Schlüssel von console.mistral.ai. Er wird unter „Optionen“ eingetragen. Hast du einen Tester-Zugangscode, kannst du ihn dort ebenfalls eintragen – dann ist kein eigener Schlüssel nötig."))
                     .font(.footnote).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
                 GradientButton(title: "Los geht's", icon: "arrow.right", action: done)
             }
@@ -180,8 +180,8 @@ struct BetaGateView<Content: View>: View {
                 Text(L("Die Testversion von KI-GenC war bis zum \(Beta.expiryText) gültig. Vielen Dank fürs Testen!"))
                     .multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
             }
-        } else if unlocked {
-            if keyReady {
+        } else if unlocked || !Beta.codeRequired {
+            if keyReady || Beta.storedCode == nil {
                 content()
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

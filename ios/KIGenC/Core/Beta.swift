@@ -17,6 +17,11 @@ enum Beta {
     /// SHA-256-Prüfsummen der Codes (die Codes selbst stehen nicht im Quelltext).
     static let codeHashes: Set<String> = Set(BetaHashes.value.split(separator: ",").map(String.init))
 
+    /// Muss beim Start ein Zugangscode eingegeben werden? Seit 03.12.2026 nicht mehr: Neue iPhone-Tester (öffentlicher
+    /// TestFlight-Link) legen sofort los und nutzen ihren eigenen Mistral-Schlüssel. Ein Code ist freiwillig
+    /// (Optionen → Testversion) und schaltet den hinterlegten Test-Schlüssel frei.
+    static let codeRequired = false
+
     static var isExpired: Bool { isBeta && Date() > expiresAt }
     static var daysLeft: Int { max(0, Int(expiresAt.timeIntervalSinceNow / 86_400)) }
     static var expiryText: String {
