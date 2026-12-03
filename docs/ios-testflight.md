@@ -42,9 +42,12 @@ Danach unter **Actions → iOS-App bauen → Run workflow** (Branch `main`) star
 5. Zur **Beta-App-Prüfung** einreichen (meist < 24 h).
 6. Nach Freigabe: **Öffentlichen Link aktivieren**, Tester-Limit **12** → Link an die Tester schicken.
 
+**Öffentlicher TestFlight-Link (Gruppe „Tester“):** https://testflight.apple.com/join/srYZShZD  
+Der Link allein reicht nicht – beim ersten Start fragt die App nach dem persönlichen KI-GenC-Zugangscode.
+
 ## Für die Tester
 1. App **TestFlight** aus dem App Store laden.
-2. Einladungslink öffnen → **Annehmen** → **Installieren**.
+2. Einladungslink öffnen (https://testflight.apple.com/join/srYZShZD) → **Annehmen** → **Installieren**.
 3. KI-GenC öffnen, persönlichen Zugangscode eingeben, Mistral-Schlüssel unter „Optionen“ eintragen.
 4. Updates kommen über TestFlight (in TestFlight → KI-GenC → **Automatische Updates** einschalten).
 
