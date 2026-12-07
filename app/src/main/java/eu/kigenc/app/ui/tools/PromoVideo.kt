@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -87,6 +88,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,6 +99,7 @@ import eu.kigenc.app.KiApp
 import eu.kigenc.app.ai.ApiMessage
 import eu.kigenc.app.ai.MistralClient
 import eu.kigenc.app.ai.MistralException
+import eu.kigenc.app.ai.ImageGenerator
 import eu.kigenc.app.data.Attachments
 import eu.kigenc.app.data.ErrorLog
 import eu.kigenc.app.data.ImageUtils
@@ -144,7 +147,7 @@ data class PromoScene(
 /** Inhalt einer hinzugefügten Datei – nur als Information für die KI-Werbetexte. */
 data class PromoDoc(val name: String, val text: String?, val images: List<String>)
 
-/** Farben der Abschluss-Karte (oben, unten). */
+/** Videofarben (oben, unten) – für Abschluss-Karte, Farbverlauf-Hintergrund und farbiges Textband. */
 val PROMO_COLORS: List<Triple<String, Int, Int>> = listOf(
     Triple("Nachtblau", 0xFF06103A.toInt(), 0xFF3B7BF2.toInt()),
     Triple("Violett", 0xFF150B3E.toInt(), 0xFF8B5CF6.toInt()),
@@ -152,7 +155,43 @@ val PROMO_COLORS: List<Triple<String, Int, Int>> = listOf(
     Triple("Grün", 0xFF06281A.toInt(), 0xFF2E9E5B.toInt()),
     Triple("Gold", 0xFF2B1D00.toInt(), 0xFFD4A017.toInt()),
     Triple("Schwarz", 0xFF000000.toInt(), 0xFF3A3A3A.toInt()),
+    Triple("Türkis", 0xFF032A2E.toInt(), 0xFF14B8A6.toInt()),
+    Triple("Orange", 0xFF3A1402.toInt(), 0xFFF97316.toInt()),
+    Triple("Pink", 0xFF3B0624.toInt(), 0xFFEC4899.toInt()),
 )
+
+/** Übergang zwischen zwei Szenen. */
+enum class PromoTransition(val label: String) {
+    FADE("Überblenden"), SLIDE("Schieben"), ZOOM("Zoom"), WIPE("Wischen"), MIX("Abwechselnd");
+
+    /** Tatsächlicher Übergang vor Szene [index] (bei „Abwechselnd“ reihum). */
+    fun at(index: Int): PromoTransition = if (this == MIX) listOf(SLIDE, ZOOM, WIPE, FADE)[index % 4] else this
+}
+
+/** Wie Slogan und Einblendungen erscheinen. */
+enum class PromoTextAnim(val label: String) { FADE("Einblenden"), RISE("Hochgleiten"), POP("Aufpoppen"), TYPE("Schreibmaschine") }
+
+/** Bewegung der Fotos (Zoom/Kamerafahrt). */
+enum class PromoMotion(val label: String) { GENTLE("Sanft"), STRONG("Dynamisch"), NONE("Ruhig") }
+
+/** Hintergrund, wenn ein Bild nicht ins Format passt. */
+enum class PromoBackdrop(val label: String) { BLUR("Unscharf"), GRADIENT("Farbverlauf"), FILL("Bild füllen") }
+
+/** Hintergrund der Einblendungen. */
+enum class PromoTextStyle(val label: String) { DARK("Dunkles Band"), COLOR("Farbiges Band"), SHADOW("Nur Schatten") }
+
+/**
+ * Plattform-Voreinstellung: passendes Format, empfohlene Höchstlänge und wie weit die Einblendungen
+ * über dem unteren Rand sitzen (frei von den Bedienelementen der jeweiligen App).
+ */
+enum class PromoPlatform(val label: String, val format: PromoFormat, val maxSec: Int, val bottomSafe: Float) {
+    REELS("Instagram Reels", PromoFormat.PORTRAIT, 30, 0.20f),
+    TIKTOK("TikTok", PromoFormat.PORTRAIT, 30, 0.22f),
+    SHORTS("YouTube Shorts", PromoFormat.PORTRAIT, 60, 0.18f),
+    STATUS("WhatsApp-Status", PromoFormat.PORTRAIT, 60, 0.10f),
+    FEED("Instagram-Beitrag", PromoFormat.SQUARE, 60, 0.07f),
+    YOUTUBE("YouTube", PromoFormat.LANDSCAPE, 90, 0.07f),
+}
 
 data class PromoEndCard(val name: String, val cta: String, val contact: String, val colorIndex: Int)
 
@@ -163,6 +202,14 @@ data class PromoSpec(
     val clipMs: Long,
     val slogan: String,
     val endCard: PromoEndCard?,
+    val transition: PromoTransition = PromoTransition.FADE,
+    val textAnim: PromoTextAnim = PromoTextAnim.FADE,
+    val motion: PromoMotion = PromoMotion.GENTLE,
+    val backdrop: PromoBackdrop = PromoBackdrop.BLUR,
+    val textStyle: PromoTextStyle = PromoTextStyle.DARK,
+    val colorIndex: Int = 0,
+    /** Abstand der Einblendungen vom unteren Rand (Anteil der Höhe); null = Standard je Format. */
+    val bottomSafe: Float? = null,
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -239,8 +286,9 @@ object PromoRenderer {
         }
         val canvas = Canvas(frame)
         val sources = arrayOfNulls<Source>(parts.size)
-        fun source(i: Int): Source = sources[i] ?: createSource(context, parts[i], i, w, h, safe).also { sources[i] = it }
-        val textPaints = CaptionPainter(w, h)
+        fun source(i: Int): Source = sources[i] ?: createSource(context, parts[i], i, w, h, safe, spec).also { sources[i] = it }
+        val textPaints = CaptionPainter(w, h, spec)
+        val edge = Paint().apply { color = Color.WHITE }
         try {
             for (f in 0 until totalFrames) {
                 ensureActive()
@@ -253,8 +301,40 @@ object PromoRenderer {
                 val fading = i > 0 && tMs < starts[i] + FADE_MS
                 if (fading) {
                     val p = (tMs - starts[i]).toFloat() / FADE_MS
-                    drawPart(canvas, source(i - 1), parts[i - 1], tMs - starts[i - 1], 255, 1f - p, i - 1 == 0, spec, textPaints)
-                    drawPart(canvas, source(i), parts[i], tMs - starts[i], (255 * p).roundToInt(), p, i == 0, spec, textPaints)
+                    val e = easeInOut(p)
+                    val prevMs = tMs - starts[i - 1]
+                    val curMs = tMs - starts[i]
+                    when (spec.transition.at(i)) {
+                        PromoTransition.SLIDE -> {
+                            canvas.save(); canvas.translate(-e * w, 0f)
+                            drawPart(canvas, source(i - 1), parts[i - 1], prevMs, 255, 1f, i - 1 == 0, spec, textPaints)
+                            canvas.restore()
+                            canvas.save(); canvas.translate((1f - e) * w, 0f)
+                            drawPart(canvas, source(i), parts[i], curMs, 255, 1f, i == 0, spec, textPaints)
+                            canvas.restore()
+                        }
+                        PromoTransition.ZOOM -> {
+                            // Alte Szene zoomt heran, neue kommt aus der Nähe zurück auf normale Größe
+                            canvas.save(); val s1 = 1f + 0.25f * e; canvas.scale(s1, s1, w / 2f, h / 2f)
+                            drawPart(canvas, source(i - 1), parts[i - 1], prevMs, 255, 1f - p, i - 1 == 0, spec, textPaints)
+                            canvas.restore()
+                            canvas.save(); val s2 = 1.25f - 0.25f * e; canvas.scale(s2, s2, w / 2f, h / 2f)
+                            drawPart(canvas, source(i), parts[i], curMs, (255 * e).roundToInt(), e, i == 0, spec, textPaints)
+                            canvas.restore()
+                        }
+                        PromoTransition.WIPE -> {
+                            drawPart(canvas, source(i - 1), parts[i - 1], prevMs, 255, 1f, i - 1 == 0, spec, textPaints)
+                            val x = e * w
+                            canvas.save(); canvas.clipRect(0f, 0f, x, h.toFloat())
+                            drawPart(canvas, source(i), parts[i], curMs, 255, 1f, i == 0, spec, textPaints)
+                            canvas.restore()
+                            if (p < 1f) canvas.drawRect(x - 2f, 0f, x + 2f, h.toFloat(), edge)
+                        }
+                        else -> {
+                            drawPart(canvas, source(i - 1), parts[i - 1], prevMs, 255, 1f - p, i - 1 == 0, spec, textPaints)
+                            drawPart(canvas, source(i), parts[i], curMs, (255 * p).roundToInt(), p, i == 0, spec, textPaints)
+                        }
+                    }
                 } else {
                     if (i > 0) sources[i - 1]?.let { it.release(); sources[i - 1] = null }
                     drawPart(canvas, source(i), parts[i], tMs - starts[i], 255, 1f, i == 0, spec, textPaints)
@@ -280,37 +360,61 @@ object PromoRenderer {
     ) {
         src.draw(canvas, localMs, alpha)
         if (part is Part.Scene) {
-            // Einblendungen erscheinen weich (0,4 s)
-            val fadeIn = (localMs / 400f).coerceIn(0f, 1f)
-            val a = (fadeIn * textAlpha).coerceIn(0f, 1f)
-            if (first && spec.slogan.isNotBlank()) text.slogan(canvas, spec.slogan.trim(), a, localMs)
-            if (part.scene.caption.isNotBlank()) text.caption(canvas, part.scene.caption.trim(), a)
+            if (first && spec.slogan.isNotBlank()) text.slogan(canvas, spec.slogan.trim(), textAlpha, localMs)
+            if (part.scene.caption.isNotBlank()) text.caption(canvas, part.scene.caption.trim(), textAlpha, localMs)
         }
     }
 
-    private fun createSource(context: Context, part: Part, index: Int, w: Int, h: Int, safe: Boolean): Source = when (part) {
+    private fun easeInOut(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return if (x < 0.5f) 4f * x * x * x else 1f - (-2f * x + 2f).let { it * it * it } / 2f
+    }
+
+    private fun createSource(context: Context, part: Part, index: Int, w: Int, h: Int, safe: Boolean, spec: PromoSpec): Source = when (part) {
         is Part.End -> EndSource(part.card, w, h)
         is Part.Scene -> when (part.scene.kind) {
             // Schonender Modus: Clips mit halb so vielen Einzelbildern (12 statt 24 pro Sekunde)
             PromoSceneKind.CLIP -> ClipSource(context, part.scene.uri, w, h, stepMs = if (safe) 2000L / FPS else 0L)
-            PromoSceneKind.PHOTO -> StillSource(prepareStill(decodeImage(context, part.scene.uri, if (safe) 1280 else 1600), w, h, forceFit = false), index, part.durationMs)
-            PromoSceneKind.PDF_PAGE -> StillSource(prepareStill(renderPdfPage(context, part.scene.uri, part.scene.pageIndex, max(w, h)), w, h, forceFit = true), index, part.durationMs)
+            PromoSceneKind.PHOTO -> StillSource(
+                prepareStill(decodeImage(context, part.scene.uri, if (safe) 1280 else 1600), w, h, forceFit = false, spec.backdrop, spec.colorIndex),
+                index, part.durationMs, spec.motion,
+            )
+            PromoSceneKind.PDF_PAGE -> StillSource(
+                prepareStill(renderPdfPage(context, part.scene.uri, part.scene.pageIndex, max(w, h)), w, h, forceFit = true, spec.backdrop, spec.colorIndex),
+                index, part.durationMs, spec.motion,
+            )
         }
     }
 
-    /** Foto mit langsamem Zoom („Ken-Burns-Effekt“), Richtung je Szene abwechselnd. */
-    private class StillSource(private val base: Bitmap, index: Int, private val durationMs: Long) : Source {
+    /**
+     * Foto mit Bewegung: „Sanft“ = langsamer Zoom (Ken-Burns-Effekt), Richtung je Szene abwechselnd;
+     * „Dynamisch“ = stärkerer Zoom mit seitlicher Kamerafahrt; „Ruhig“ = stehendes Bild.
+     */
+    private class StillSource(private val base: Bitmap, index: Int, private val durationMs: Long, private val motion: PromoMotion) : Source {
         private val matrix = Matrix()
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val zoomIn = index % 2 == 0
         private val fx = listOf(0.5f, 0.3f, 0.7f, 0.5f)[index % 4]
         private val fy = listOf(0.4f, 0.5f, 0.5f, 0.6f)[index % 4]
+        private val panRight = index % 4 < 2
 
         override fun draw(canvas: Canvas, localMs: Long, alpha: Int) {
             val p = (localMs.toFloat() / durationMs).coerceIn(0f, 1f)
-            val s = if (zoomIn) 1f + 0.10f * p else 1.10f - 0.10f * p
             matrix.reset()
-            matrix.postScale(s, s, base.width * fx, base.height * fy)
+            when (motion) {
+                PromoMotion.NONE -> Unit
+                PromoMotion.STRONG -> {
+                    // Immer mind. 12 % vergrößert → genug Rand für die Kamerafahrt (±4 %)
+                    val s = if (zoomIn) 1.12f + 0.12f * p else 1.24f - 0.12f * p
+                    matrix.postScale(s, s, base.width * 0.5f, base.height * fy)
+                    val pan = (p - 0.5f) * 0.08f * base.width
+                    matrix.postTranslate(if (panRight) pan else -pan, 0f)
+                }
+                PromoMotion.GENTLE -> {
+                    val s = if (zoomIn) 1f + 0.10f * p else 1.10f - 0.10f * p
+                    matrix.postScale(s, s, base.width * fx, base.height * fy)
+                }
+            }
             paint.alpha = alpha
             canvas.drawBitmap(base, matrix, paint)
         }
@@ -381,9 +485,22 @@ object PromoRenderer {
         private val contactLayout = card.contact.takeIf { it.isNotBlank() }?.let { layout(it.trim(), contactPaint, (w * 0.84f).toInt(), 4) }
         private val ctaLayout = card.cta.takeIf { it.isNotBlank() }?.let { layout(it.trim(), ctaPaint, (w * 0.7f).toInt(), 2) }
 
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+
         override fun draw(canvas: Canvas, localMs: Long, alpha: Int) {
             bg.alpha = alpha
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
+            // Lebendiger Hintergrund: zwei weiche Lichtflecken wandern langsam über den Farbverlauf
+            val t = localMs / 1000f
+            val r = minSide * 0.75f
+            fun light(cx: Float, cy: Float, color: Int, strength: Int) {
+                glow.shader = android.graphics.RadialGradient(
+                    cx, cy, r, (color and 0x00FFFFFF) or (strength * alpha / 255 shl 24), color and 0x00FFFFFF, Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, r, glow)
+            }
+            light(w * (0.22f + 0.12f * kotlin.math.sin(t * 1.3f)), h * (0.22f + 0.05f * kotlin.math.cos(t)), Color.WHITE, 46)
+            light(w * (0.78f - 0.12f * kotlin.math.sin(t)), h * (0.80f - 0.05f * kotlin.math.cos(t * 1.2f)), colors.third, 90)
             // Text gleitet leicht herein
             val p = (localMs / 500f).coerceIn(0f, 1f)
             val scale = 0.92f + 0.08f * p
@@ -429,44 +546,92 @@ object PromoRenderer {
         }
     }
 
-    /** Zeichnet Slogan (groß, Mitte) und Einblendungen (unten, auf dunklem Band). */
-    private class CaptionPainter(private val w: Int, private val h: Int) {
+    /**
+     * Zeichnet Slogan (groß, Mitte) und Einblendungen (unten, auf Band oder mit Schatten) –
+     * mit der gewählten Text-Animation (Einblenden, Hochgleiten, Aufpoppen, Schreibmaschine).
+     */
+    private class CaptionPainter(private val w: Int, private val h: Int, private val spec: PromoSpec) {
         private val minSide = min(w, h).toFloat()
+        private val capStyle = spec.textStyle
+        private val anim = spec.textAnim
+        private val palette = PROMO_COLORS.getOrElse(spec.colorIndex) { PROMO_COLORS[0] }
         private val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textSize = minSide * 0.055f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = Color.WHITE; textSize = minSide * (if (capStyle == PromoTextStyle.SHADOW) 0.06f else 0.055f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            if (capStyle == PromoTextStyle.SHADOW) setShadowLayer(12f, 0f, 3f, Color.BLACK)
         }
         private val sloganPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textSize = minSide * 0.085f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setShadowLayer(14f, 0f, 4f, Color.BLACK)
         }
-        private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (capStyle == PromoTextStyle.COLOR) palette.third else Color.BLACK
+        }
+        private val bandMaxAlpha = if (capStyle == PromoTextStyle.COLOR) 235 else 150
         private val cache = HashMap<String, StaticLayout>()
 
-        fun caption(canvas: Canvas, text: String, alpha: Float) {
+        /** Ablauf einer Text-Animation: Deckkraft, Verschiebung nach unten, Größe, sichtbare Zeichen. */
+        private class Step(val alpha: Float, val dy: Float, val scale: Float, val chars: Int)
+
+        private fun step(text: String, localMs: Long, fadeAlpha: Float): Step {
+            val t = localMs.toFloat()
+            return when (anim) {
+                PromoTextAnim.FADE -> Step((t / 400f).coerceIn(0f, 1f) * fadeAlpha, 0f, 1f, text.length)
+                PromoTextAnim.RISE -> {
+                    val e = 1f - (1f - (t / 550f).coerceIn(0f, 1f)).let { it * it * it }
+                    Step(e * fadeAlpha, (1f - e) * minSide * 0.08f, 1f, text.length)
+                }
+                PromoTextAnim.POP -> {
+                    val x = (t / 450f).coerceIn(0f, 1f)
+                    // „easeOutBack“: kurz über die Endgröße hinaus und zurück
+                    val c = 1.9f
+                    val back = 1f + (c + 1f) * (x - 1f).let { it * it * it } + c * (x - 1f).let { it * it }
+                    Step((x * 2.5f).coerceAtMost(1f) * fadeAlpha, 0f, 0.5f + 0.5f * back, text.length)
+                }
+                PromoTextAnim.TYPE -> {
+                    // ca. 22 Zeichen pro Sekunde, höchstens 1,4 s für den ganzen Text
+                    val perChar = min(45f, 1400f / max(1, text.length))
+                    Step((t / 150f).coerceIn(0f, 1f) * fadeAlpha, 0f, 1f, (t / perChar).toInt().coerceIn(1, text.length))
+                }
+            }
+        }
+
+        fun caption(canvas: Canvas, text: String, fadeAlpha: Float, localMs: Long) {
             val l = cache.getOrPut("c:$text") { layout(text, captionPaint, (w * 0.82f).toInt(), 3) }
+            val st = step(text, localMs, fadeAlpha)
             val padH = minSide * 0.04f
             val padV = minSide * 0.025f
             val lw = (0 until l.lineCount).maxOf { l.getLineWidth(it) }
-            // Im Hochformat höher, damit Bedienelemente von Reels/TikTok nichts verdecken
-            val bottom = h - h * (if (h > w) 0.16f else 0.07f)
+            // Im Hochformat höher, damit Bedienelemente von Reels/TikTok nichts verdecken (je Plattform)
+            val bottom = h - h * (spec.bottomSafe ?: if (h > w) 0.16f else 0.07f)
             val top = bottom - l.height - 2 * padV
             val rect = RectF(w / 2f - lw / 2f - padH, top, w / 2f + lw / 2f + padH, bottom)
-            band.alpha = (150 * alpha).roundToInt()
-            canvas.drawRoundRect(rect, minSide * 0.025f, minSide * 0.025f, band)
-            captionPaint.alpha = (255 * alpha).roundToInt()
             canvas.save()
+            canvas.translate(0f, st.dy)
+            if (st.scale != 1f) canvas.scale(st.scale, st.scale, rect.centerX(), rect.centerY())
+            if (capStyle != PromoTextStyle.SHADOW) {
+                band.alpha = (bandMaxAlpha * st.alpha).roundToInt()
+                canvas.drawRoundRect(rect, minSide * 0.025f, minSide * 0.025f, band)
+            }
+            captionPaint.alpha = (255 * st.alpha).roundToInt()
+            val shown = if (st.chars < text.length) layout(text.substring(0, st.chars), captionPaint, (w * 0.82f).toInt(), 3) else l
             canvas.translate((w - l.width) / 2f, top + padV)
-            l.draw(canvas)
+            shown.draw(canvas)
             canvas.restore()
         }
 
-        fun slogan(canvas: Canvas, text: String, alpha: Float, localMs: Long) {
+        fun slogan(canvas: Canvas, text: String, fadeAlpha: Float, localMs: Long) {
             val l = cache.getOrPut("s:$text") { layout(text, sloganPaint, (w * 0.86f).toInt(), 4) }
-            val rise = (1f - (localMs / 600f).coerceIn(0f, 1f)) * minSide * 0.03f
-            sloganPaint.alpha = (255 * alpha).roundToInt()
+            val st = step(text, localMs, fadeAlpha)
+            // Bei „Einblenden“ wie bisher leicht von unten
+            val rise = if (anim == PromoTextAnim.FADE) (1f - (localMs / 600f).coerceIn(0f, 1f)) * minSide * 0.03f else st.dy
+            val top = h * 0.38f - l.height / 2f + rise
+            sloganPaint.alpha = (255 * st.alpha).roundToInt()
             canvas.save()
-            canvas.translate((w - l.width) / 2f, h * 0.38f - l.height / 2f + rise)
-            l.draw(canvas)
+            if (st.scale != 1f) canvas.scale(st.scale, st.scale, w / 2f, h * 0.38f)
+            canvas.translate((w - l.width) / 2f, top)
+            val shown = if (st.chars < text.length) layout(text.substring(0, st.chars), sloganPaint, (w * 0.86f).toInt(), 4) else l
+            shown.draw(canvas)
             canvas.restore()
         }
     }
@@ -483,7 +648,10 @@ object PromoRenderer {
      * Bringt ein Bild auf Videogröße: füllend zugeschnitten – passt das Seitenverhältnis schlecht (oder bei
      * PDF-Seiten), vollständig auf einem unscharfen, abgedunkelten Hintergrund aus demselben Bild.
      */
-    private fun prepareStill(src: Bitmap?, w: Int, h: Int, forceFit: Boolean): Bitmap {
+    private fun prepareStill(
+        src: Bitmap?, w: Int, h: Int, forceFit: Boolean,
+        backdrop: PromoBackdrop = PromoBackdrop.BLUR, colorIndex: Int = 0,
+    ): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(Color.BLACK)
@@ -498,8 +666,24 @@ object PromoRenderer {
             val dh = src.height * scale
             return RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f)
         }
-        if (!forceFit && mismatch < 1.45f) {
+        // „Bild füllen“: immer formatfüllend zuschneiden (außer PDF-Seiten, die vollständig bleiben)
+        if (!forceFit && (mismatch < 1.45f || backdrop == PromoBackdrop.FILL)) {
             canvas.drawBitmap(src, null, rect(cover), paint)
+        } else if (backdrop == PromoBackdrop.GRADIENT) {
+            // Farbverlauf in der Videofarbe, Bild vollständig mit weichem Schatten darauf
+            val c = PROMO_COLORS.getOrElse(colorIndex) { PROMO_COLORS[0] }
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(0f, 0f, w * 0.3f, h.toFloat(), c.second, c.third, Shader.TileMode.CLAMP)
+            })
+            val fit = min(w.toFloat() / src.width, h.toFloat() / src.height) * 0.9f
+            val r = rect(fit)
+            val radius = min(w, h) * 0.03f
+            canvas.drawRoundRect(RectF(r.left, r.top + radius * 0.4f, r.right, r.bottom + radius * 0.4f), radius, radius,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000; maskFilter = android.graphics.BlurMaskFilter(radius, android.graphics.BlurMaskFilter.Blur.NORMAL) })
+            canvas.save()
+            canvas.clipPath(android.graphics.Path().apply { addRoundRect(r, radius, radius, android.graphics.Path.Direction.CW) })
+            canvas.drawBitmap(src, null, r, paint)
+            canvas.restore()
         } else {
             // Unscharfer Hintergrund: stark verkleinert und wieder vergrößert
             val small = Bitmap.createScaledBitmap(src, max(1, src.width / 28), max(1, src.height / 28), true)
@@ -734,6 +918,63 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
     /** Schonender Modus: kleinere Auflösung, Clips mit weniger Einzelbildern (für ältere/knappe Geräte). */
     val safeMode = MutableStateFlow(false)
 
+    // Plattform & Stil
+    val platform = MutableStateFlow<PromoPlatform?>(null)
+    val transition = MutableStateFlow(PromoTransition.FADE)
+    val textAnim = MutableStateFlow(PromoTextAnim.FADE)
+    val motion = MutableStateFlow(PromoMotion.GENTLE)
+    val backdrop = MutableStateFlow(PromoBackdrop.BLUR)
+    val textStyle = MutableStateFlow(PromoTextStyle.DARK)
+
+    // Video aus einer Idee
+    val idea = MutableStateFlow("")
+    val ideaScenes = MutableStateFlow(5)
+    /** Fortschritt „Video aus Idee“ (null = läuft nicht). */
+    val ideaStatus = MutableStateFlow<String?>(null)
+    private var ideaJob: kotlinx.coroutines.Job? = null
+
+    fun choosePlatform(p: PromoPlatform?) {
+        platform.value = p
+        if (p != null) format.value = p.format
+        result.value = null
+    }
+
+    fun chooseFormat(f: PromoFormat) {
+        format.value = f
+        // Eigene Formatwahl, die nicht zur Plattform passt → Plattform aufheben
+        if (platform.value?.format != f) platform.value = null
+        result.value = null
+    }
+
+    /** Kürzt die Sekunden pro Foto (und ggf. pro Clip), damit das Video die empfohlene Länge der Plattform einhält. */
+    fun fitToPlatform() {
+        val p = platform.value ?: return
+        val list = scenes.value
+        if (list.isEmpty()) return
+        val maxMs = p.maxSec * 1000L
+        val parts = list.size + if (spec().endCard != null) 1 else 0
+        val fixed = (if (spec().endCard != null) 3000L else 0L) - 500L * (parts - 1)
+        val photos = list.count { it.kind != PromoSceneKind.CLIP }
+        var clipSum = list.filter { it.kind == PromoSceneKind.CLIP }.sumOf { PromoRenderer.durationOf(it, 0, (clipSeconds.value * 1000).toLong()) }
+        if (photos > 0) {
+            var ps = ((maxMs - fixed - clipSum).toFloat() / photos / 1000f)
+            if (ps < 1.5f) {
+                clipSeconds.value = 2f
+                clipSum = list.filter { it.kind == PromoSceneKind.CLIP }.sumOf { PromoRenderer.durationOf(it, 0, 2000L) }
+                ps = ((maxMs - fixed - clipSum).toFloat() / photos / 1000f)
+            }
+            photoSeconds.value = ((ps * 2).toInt() / 2f).coerceIn(1.5f, 5f)
+        } else {
+            val clips = list.size
+            val cs = ((maxMs - fixed).toFloat() / clips / 1000f)
+            clipSeconds.value = ((cs * 2).toInt() / 2f).coerceIn(2f, 10f)
+        }
+        result.value = null
+        val total = PromoRenderer.totalMs(spec())
+        message.value = if (total <= maxMs) "Länge angepasst: ca. ${(total + 500) / 1000} s." else
+            "Kürzer geht es mit diesen Szenen nicht (ca. ${(total + 500) / 1000} s) – entferne einzelne Szenen."
+    }
+
     /** Merker „Erstellen läuft“ – bleibt nur liegen, wenn Android die App währenddessen beendet hat. */
     private val runningMarker = File(app.filesDir, "werbevideo_laeuft.txt")
 
@@ -887,7 +1128,124 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
         slogan = slogan.value,
         endCard = if (endCardOn.value && (endName.value.isNotBlank() || endCta.value.isNotBlank() || endContact.value.isNotBlank()))
             PromoEndCard(endName.value, endCta.value, endContact.value, endColor.value) else null,
+        transition = transition.value,
+        textAnim = textAnim.value,
+        motion = motion.value,
+        backdrop = backdrop.value,
+        textStyle = textStyle.value,
+        colorIndex = endColor.value,
+        bottomSafe = platform.value?.bottomSafe,
     )
+
+    fun cancelIdea() {
+        ideaJob?.cancel()
+        ideaJob = null
+        ideaStatus.value = null
+    }
+
+    /**
+     * Video aus einer Idee: Die KI plant Slogan, Szenen (Einblendung + Bildbeschreibung), Aufruf und Stil;
+     * dann wird für jede Szene ein Bild erzeugt (gewählter Bildgenerator) und das Video sofort erstellt.
+     */
+    fun createFromIdea() {
+        val text = idea.value.trim()
+        if (text.isBlank()) {
+            message.value = "Beschreibe zuerst deine Idee (z. B. „Eröffnung meines Cafés am Samstag“)."
+            return
+        }
+        if (ideaJob?.isActive == true || progress.value != null) return
+        val count = ideaScenes.value.coerceIn(3, 8)
+        ideaJob = viewModelScope.launch {
+            val s = settingsOrNull() ?: return@launch
+            ideaStatus.value = "Die KI plant dein Video …"
+            try {
+                val p = platform.value
+                val where = p?.label ?: format.value.label
+                val prompt = buildString {
+                    appendLine("Plane ein kurzes Werbevideo für $where (${format.value.label}) zu dieser Idee:")
+                    appendLine("\"$text\"")
+                    appendLine()
+                    appendLine("Antworte nur als JSON-Objekt mit den Feldern:")
+                    appendLine("\"about\": was beworben wird (1 kurzer Satz),")
+                    appendLine("\"slogan\": kurzer, einprägsamer Werbeslogan (max. 8 Wörter),")
+                    appendLine("\"scenes\": Liste mit genau $count Szenen in sinnvoller Reihenfolge (Aufhänger, Inhalt, Abschluss), je ein Objekt mit")
+                    appendLine("  \"caption\": Einblendung (max. 6 Wörter, ohne Emojis) und")
+                    appendLine("  \"image_prompt\": detaillierte englische Bildbeschreibung für einen Bildgenerator (Motiv, Umgebung, Licht, Farben, Kamera), " +
+                        "fotorealistische Werbefotografie, KEIN Text, keine Buchstaben, keine Logos im Bild,")
+                    appendLine("\"cta\": Aufruf zum Handeln (max. 4 Wörter),")
+                    appendLine("\"name\": Firmen- oder Produktname nur wenn in der Idee genannt, sonst leer,")
+                    appendLine("\"color\": eine von ${PROMO_COLORS.joinToString(", ") { it.first }} – passend zur Stimmung,")
+                    appendLine("\"transition\": eine von Überblenden, Schieben, Zoom, Wischen,")
+                    appendLine("\"text_animation\": eine von Einblenden, Hochgleiten, Aufpoppen, Schreibmaschine.")
+                    append("Texte auf Deutsch (image_prompt auf Englisch), werbewirksam und ehrlich: keine erfundenen Preise, Adressen, Telefonnummern oder Versprechen.")
+                }
+                var raw = ""
+                var last: Exception? = null
+                for (m in listOf(s.chatModel, MistralClient.FALLBACK_MODEL, "mistral-medium-latest").distinct()) {
+                    try {
+                        raw = app.mistral.complete(
+                            s.apiKey, m,
+                            listOf(ApiMessage("system", "Du bist ein erfahrener Werbetexter und Art Director für Social-Media-Videos."), ApiMessage("user", prompt)),
+                            json = true, temperature = 0.8,
+                        )
+                        if (raw.isNotBlank()) break
+                    } catch (e: MistralException) {
+                        if (e.code == 401 || e.code == 429) throw e
+                        last = e
+                    }
+                }
+                if (raw.isBlank()) throw last ?: IllegalStateException("Die KI hat keinen Plan geliefert.")
+                val o = JSONObject(raw.substringAfter('{', "").let { "{$it" }.substringBeforeLast('}') + "}")
+                val plan = o.optJSONArray("scenes") ?: throw IllegalStateException("Die KI hat keine Szenen geliefert.")
+                // Texte und Stil übernehmen
+                o.optString("about").trim().takeIf { it.isNotBlank() && description.value.isBlank() }?.let { description.value = it.take(500) }
+                o.optString("slogan").trim().takeIf { it.isNotBlank() }?.let { slogan.value = it.take(80) }
+                o.optString("cta").trim().takeIf { it.isNotBlank() }?.let { endCta.value = it.take(40) }
+                if (endName.value.isBlank()) o.optString("name").trim().takeIf { it.isNotBlank() }?.let { endName.value = it.take(60) }
+                PROMO_COLORS.indexOfFirst { it.first.equals(o.optString("color").trim(), ignoreCase = true) }.takeIf { it >= 0 }?.let { endColor.value = it }
+                PromoTransition.entries.firstOrNull { it.label.equals(o.optString("transition").trim(), ignoreCase = true) }?.let { transition.value = it }
+                PromoTextAnim.entries.firstOrNull { it.label.equals(o.optString("text_animation").trim(), ignoreCase = true) }?.let { textAnim.value = it }
+                endCardOn.value = true
+                // Bilder erzeugen (nacheinander, jede fertige Szene erscheint sofort)
+                val (gw, gh) = ImageGenerator.sizeFor(format.value.w, format.value.h)
+                val wanted = (0 until plan.length()).mapNotNull { plan.optJSONObject(it) }.take(max(0, room()))
+                if (wanted.isEmpty()) throw IllegalStateException("Kein Platz mehr – höchstens ${PromoRenderer.MAX_SCENES} Szenen.")
+                var made = 0
+                var lastError: String? = null
+                wanted.forEachIndexed { k, sc ->
+                    ensureActive()
+                    ideaStatus.value = "Bild ${k + 1} von ${wanted.size} wird gemalt …"
+                    val caption = sc.optString("caption").trim().take(120)
+                    val imagePrompt = sc.optString("image_prompt").trim().ifBlank { "$text, ${caption}" } +
+                        ", professional advertising photo, high detail, no text, no letters, no logo"
+                    try {
+                        val file = ImageGenerator.generate(app, s, imagePrompt, gw, gh).first()
+                        val bmp = withContext(Dispatchers.IO) { PromoRenderer.decodeImage(app, Uri.fromFile(file), 400) }
+                        scenes.value = scenes.value + PromoScene(
+                            kind = PromoSceneKind.PHOTO, uri = Uri.fromFile(file), label = "KI-Bild", caption = caption, thumb = thumb(bmp),
+                        )
+                        bmp?.recycle()
+                        made++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        lastError = e.report("Werbevideo-Idee (Bild)")
+                    }
+                }
+                if (made == 0) throw IllegalStateException("Es konnte kein Bild erzeugt werden: ${lastError ?: "unbekannter Fehler"}")
+                if (made < wanted.size) message.value = "${wanted.size - made} Bild(er) konnten nicht erzeugt werden – das Video entsteht mit $made Szenen."
+                result.value = null
+                ideaStatus.value = null
+                create()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message.value = e.report("Werbevideo-Idee")
+            } finally {
+                ideaStatus.value = null
+            }
+        }
+    }
 
     /** KI schreibt Slogan, Einblendungen je Szene, Aufruf zum Handeln (und ggf. Name/Kontakt aus den Unterlagen). */
     fun writeTexts() {
@@ -1060,10 +1418,19 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
     val result by vm.result.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val safeMode by vm.safeMode.collectAsStateWithLifecycle()
+    val platform by vm.platform.collectAsStateWithLifecycle()
+    val transition by vm.transition.collectAsStateWithLifecycle()
+    val textAnim by vm.textAnim.collectAsStateWithLifecycle()
+    val motion by vm.motion.collectAsStateWithLifecycle()
+    val backdrop by vm.backdrop.collectAsStateWithLifecycle()
+    val textStyle by vm.textStyle.collectAsStateWithLifecycle()
+    val idea by vm.idea.collectAsStateWithLifecycle()
+    val ideaScenes by vm.ideaScenes.collectAsStateWithLifecycle()
+    val ideaStatus by vm.ideaStatus.collectAsStateWithLifecycle()
 
     // Während des Erstellens Bildschirm anlassen – sonst kann Android die App im Hintergrund beenden.
     val view = androidx.compose.ui.platform.LocalView.current
-    val rendering = progress != null
+    val rendering = progress != null || ideaStatus != null
     androidx.compose.runtime.DisposableEffect(rendering) {
         view.keepScreenOn = rendering
         onDispose { view.keepScreenOn = false }
@@ -1072,7 +1439,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PromoRenderer.MAX_SCENES)) { vm.addMedia(it) }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.addFiles(it) }
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.setMusic(uri) }
-    val busy = progress != null
+    val busy = progress != null || ideaStatus != null
 
     ToolScaffold("Werbevideo", onBack, modifier, message, vm::clearMessage) { inner ->
         LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
@@ -1083,6 +1450,53 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            // Schnellstart: Video aus einer Idee
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Lightbulb, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Spacer(Modifier.size(8.dp))
+                            Text(
+                                "Schnellstart: Video aus einer Idee", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        Text(
+                            "Beschreibe nur deine Idee – die KI schreibt die Texte, malt passende Bilder und erstellt daraus das Video. Ganz ohne eigene Fotos.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        OutlinedTextField(
+                            value = idea, onValueChange = { vm.idea.value = it.take(400) },
+                            label = { Text("Deine Idee (z. B. „Eröffnung meines Cafés am Samstag“)") },
+                            modifier = Modifier.fillMaxWidth(), minLines = 2, enabled = !busy,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Szenen:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            listOf(4, 5, 6).forEach { n ->
+                                FilterChip(selected = ideaScenes == n, onClick = { vm.ideaScenes.value = n }, label = { Text("$n") }, enabled = !busy)
+                            }
+                        }
+                        if (ideaStatus != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.size(8.dp))
+                                Text(ideaStatus ?: "", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                                OutlinedButton(onClick = vm::cancelIdea) { Text("Abbrechen") }
+                            }
+                        } else {
+                            Button(onClick = vm::createFromIdea, enabled = !busy && idea.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Video aus Idee erstellen")
+                            }
+                        }
+                        Text(
+                            "Dauert je Bild ca. 10–30 Sekunden. Bilder kommen vom eingestellten Bildgenerator (Optionen → Bildgenerator). Danach kannst du alles ändern.",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+
             // 1. Inhalte
             item { PromoHeading("1. Fotos, Videos & Dateien") }
             item {
@@ -1139,12 +1553,27 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 )
             }
 
-            // 2. Format
-            item { PromoHeading("2. Format") }
+            // 2. Plattform & Format
+            item { PromoHeading("2. Plattform & Format") }
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PromoFormat.entries.forEach { f ->
-                        FilterChip(selected = f == format, onClick = { vm.format.value = f }, label = { Text(f.label) }, enabled = !busy)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Wo soll das Video laufen?", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PromoPlatform.entries.forEach { p ->
+                            FilterChip(selected = p == platform, onClick = { vm.choosePlatform(if (p == platform) null else p) }, label = { Text(p.label) }, enabled = !busy)
+                        }
+                    }
+                    Text("Format", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PromoFormat.entries.forEach { f ->
+                            FilterChip(selected = f == format, onClick = { vm.chooseFormat(f) }, label = { Text(f.label) }, enabled = !busy)
+                        }
+                    }
+                    platform?.let { p ->
+                        Text(
+                            "Für ${p.label} optimiert: ${p.format.label}, empfohlen höchstens ${p.maxSec} s, Einblendungen frei von den Bedienelementen der App.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -1176,10 +1605,36 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 )
             }
 
-            // 4. Abschluss-Karte
+            // 4. Animation & Hintergrund
+            item { PromoHeading("4. Animation & Hintergrund") }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StyleChips("Übergang", PromoTransition.entries, transition, { it.label }, !busy) { vm.transition.value = it; vm.result.value = null }
+                    StyleChips("Text erscheint", PromoTextAnim.entries, textAnim, { it.label }, !busy) { vm.textAnim.value = it; vm.result.value = null }
+                    StyleChips("Bewegung der Fotos", PromoMotion.entries, motion, { it.label }, !busy) { vm.motion.value = it; vm.result.value = null }
+                    StyleChips("Hintergrund (wenn ein Bild nicht ins Format passt)", PromoBackdrop.entries, backdrop, { it.label }, !busy) { vm.backdrop.value = it; vm.result.value = null }
+                    StyleChips("Einblendungen", PromoTextStyle.entries, textStyle, { it.label }, !busy) { vm.textStyle.value = it; vm.result.value = null }
+                    Text("Farbe (Abschluss-Karte, Farbverlauf, farbiges Band)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PROMO_COLORS.forEachIndexed { i, (name, top, bottom) ->
+                            Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(top), androidx.compose.ui.graphics.Color(bottom))))
+                                    .border(if (i == endColor) 3.dp else 1.dp, if (i == endColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                    .clickable { vm.endColor.value = i; vm.result.value = null }
+                                    .semantics { contentDescription = "Farbe $name" + if (i == endColor) ", ausgewählt" else "" }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. Abschluss-Karte
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { PromoHeading("4. Abschluss-Karte") }
+                    Box(Modifier.weight(1f)) { PromoHeading("5. Abschluss-Karte") }
                     Switch(checked = endOn, onCheckedChange = { vm.endCardOn.value = it }, modifier = Modifier.semantics { contentDescription = "Abschluss-Karte zeigen" })
                 }
             }
@@ -1189,26 +1644,16 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                         OutlinedTextField(endName, { vm.endName.value = it.take(60) }, label = { Text("Name / Firma") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(endCta, { vm.endCta.value = it.take(40) }, label = { Text("Aufruf (z. B. „Jetzt bestellen“)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(endContact, { vm.endContact.value = it.take(160) }, label = { Text("Kontakt (Webseite, Telefon, Adresse)") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
-                        Text("Farbe", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PROMO_COLORS.forEachIndexed { i, (name, top, bottom) ->
-                                Box(
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(top), androidx.compose.ui.graphics.Color(bottom))))
-                                        .border(if (i == endColor) 3.dp else 1.dp, if (i == endColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                                        .clickable { vm.endColor.value = i }
-                                        .semantics { contentDescription = "Farbe $name" + if (i == endColor) ", ausgewählt" else "" }
-                                )
-                            }
-                        }
+                        Text(
+                            "Farbe unter „4. Animation & Hintergrund“. Der Hintergrund der Karte bewegt sich sanft.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
 
-            // 5. Länge & Musik
-            item { PromoHeading("5. Länge & Musik") }
+            // 6. Länge & Musik
+            item { PromoHeading("6. Länge & Musik") }
             item {
                 Column {
                     SecondsSlider("Sekunden pro Foto/Seite", photoSeconds, 1.5f..5f) { vm.photoSeconds.value = it }
@@ -1254,6 +1699,17 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
             item {
                 Column {
                 val total = PromoRenderer.totalMs(vm.spec())
+                platform?.let { p ->
+                    if (scenes.isNotEmpty() && total > p.maxSec * 1000L) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                            Text(
+                                "Ca. ${(total + 500) / 1000} s – für ${p.label} sind höchstens ${p.maxSec} s empfohlen.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(onClick = vm::fitToPlatform, enabled = !busy) { Text("Auf ${p.maxSec} s kürzen") }
+                        }
+                    }
+                }
                 Button(onClick = vm::create, enabled = !busy && scenes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         when {
@@ -1304,6 +1760,17 @@ private fun PromoHeading(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp).semantics { heading() },
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> StyleChips(label: String, options: List<T>, selected: T, name: (T) -> String, enabled: Boolean, onSelect: (T) -> Unit) {
+    Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { o ->
+            FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(name(o)) }, enabled = enabled)
+        }
+    }
 }
 
 @Composable

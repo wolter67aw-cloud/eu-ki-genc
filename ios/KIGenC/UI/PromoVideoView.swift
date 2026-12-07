@@ -33,6 +33,127 @@ enum PromoFormat: String, CaseIterable, Identifiable {
     }
 }
 
+/// Übergang zwischen zwei Szenen.
+enum PromoTransition: String, CaseIterable, Identifiable {
+    case fade, slide, zoom, wipe, mix
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .fade: return "Überblenden"
+        case .slide: return "Schieben"
+        case .zoom: return "Zoom"
+        case .wipe: return "Wischen"
+        case .mix: return "Abwechselnd"
+        }
+    }
+    /// Tatsächlicher Übergang vor Szene i (bei „Abwechselnd“ reihum).
+    func at(_ i: Int) -> PromoTransition { self == .mix ? [PromoTransition.slide, .zoom, .wipe, .fade][i % 4] : self }
+}
+
+/// Wie Slogan und Einblendungen erscheinen.
+enum PromoTextAnim: String, CaseIterable, Identifiable {
+    case fade, rise, pop, type
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .fade: return "Einblenden"
+        case .rise: return "Hochgleiten"
+        case .pop: return "Aufpoppen"
+        case .type: return "Schreibmaschine"
+        }
+    }
+}
+
+/// Bewegung der Fotos.
+enum PromoMotion: String, CaseIterable, Identifiable {
+    case gentle, strong, still
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .gentle: return "Sanft"
+        case .strong: return "Dynamisch"
+        case .still: return "Ruhig"
+        }
+    }
+}
+
+/// Hintergrund, wenn ein Bild nicht ins Format passt.
+enum PromoBackdrop: String, CaseIterable, Identifiable {
+    case blur, gradient, fill
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .blur: return "Unscharf"
+        case .gradient: return "Farbverlauf"
+        case .fill: return "Bild füllen"
+        }
+    }
+}
+
+/// Hintergrund der Einblendungen.
+enum PromoTextStyle: String, CaseIterable, Identifiable {
+    case dark, color, shadow
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .dark: return "Dunkles Band"
+        case .color: return "Farbiges Band"
+        case .shadow: return "Nur Schatten"
+        }
+    }
+}
+
+/// Plattform-Voreinstellung: Format, empfohlene Höchstlänge, Abstand der Einblendungen vom unteren Rand.
+enum PromoPlatform: String, CaseIterable, Identifiable {
+    case reels, tiktok, shorts, status, feed, youtube
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .reels: return "Instagram Reels"
+        case .tiktok: return "TikTok"
+        case .shorts: return "YouTube Shorts"
+        case .status: return "WhatsApp-Status"
+        case .feed: return "Instagram-Beitrag"
+        case .youtube: return "YouTube"
+        }
+    }
+    var format: PromoFormat {
+        switch self {
+        case .feed: return .square
+        case .youtube: return .landscape
+        default: return .portrait
+        }
+    }
+    var maxSec: Int {
+        switch self {
+        case .reels, .tiktok: return 30
+        case .youtube: return 90
+        default: return 60
+        }
+    }
+    var bottomSafe: CGFloat {
+        switch self {
+        case .reels: return 0.20
+        case .tiktok: return 0.22
+        case .shorts: return 0.18
+        case .status: return 0.10
+        case .feed, .youtube: return 0.07
+        }
+    }
+}
+
+/// Gestaltung des Videos (Animation, Hintergrund, Farbe).
+struct PromoStyle {
+    var transition: PromoTransition = .fade
+    var textAnim: PromoTextAnim = .fade
+    var motion: PromoMotion = .gentle
+    var backdrop: PromoBackdrop = .blur
+    var textStyle: PromoTextStyle = .dark
+    var colorIndex = 0
+    /// Abstand der Einblendungen vom unteren Rand (Anteil der Höhe); nil = Standard je Format.
+    var bottomSafe: CGFloat?
+}
+
 struct PromoScene: Identifiable {
     enum Kind {
         /// Foto oder PDF-Seite (fit = vollständig zeigen, z. B. bei PDF-Seiten)
@@ -73,7 +194,15 @@ enum PromoRenderer {
         ("Grün", UIColor(red: 0.02, green: 0.16, blue: 0.10, alpha: 1), UIColor(red: 0.18, green: 0.62, blue: 0.36, alpha: 1)),
         ("Gold", UIColor(red: 0.17, green: 0.11, blue: 0.0, alpha: 1), UIColor(red: 0.83, green: 0.63, blue: 0.09, alpha: 1)),
         ("Schwarz", UIColor.black, UIColor(white: 0.23, alpha: 1)),
+        ("Türkis", UIColor(red: 0.01, green: 0.16, blue: 0.18, alpha: 1), UIColor(red: 0.08, green: 0.72, blue: 0.65, alpha: 1)),
+        ("Orange", UIColor(red: 0.23, green: 0.08, blue: 0.01, alpha: 1), UIColor(red: 0.98, green: 0.45, blue: 0.09, alpha: 1)),
+        ("Pink", UIColor(red: 0.23, green: 0.02, blue: 0.14, alpha: 1), UIColor(red: 0.93, green: 0.28, blue: 0.60, alpha: 1)),
     ]
+
+    static func easeInOut(_ t: CGFloat) -> CGFloat {
+        let x = min(1, max(0, t))
+        return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
+    }
 
     static func duration(_ s: PromoScene, photo: Double, clip: Double) -> Double {
         switch s.kind {
@@ -102,7 +231,7 @@ enum PromoRenderer {
 
     /// Rendert das Werbevideo Bild für Bild (H.264, ohne Ton).
     static func render(format: PromoFormat, scenes: [PromoScene], photo: Double, clip: Double, slogan: String,
-                       endCard: PromoEndCard?, progress: @escaping (Double) -> Void) async throws -> URL {
+                       endCard: PromoEndCard?, style: PromoStyle = PromoStyle(), progress: @escaping (Double) -> Void) async throws -> URL {
         let size = format.size
         let w = Int(size.width), h = Int(size.height)
         var parts: [Part] = scenes.enumerated().map { .scene($1, duration($1, photo: photo, clip: clip), $0) }
@@ -134,23 +263,33 @@ enum PromoRenderer {
 
         var stills: [Int: CGImage] = [:]
         var clips: [Int: ClipReader] = [:]
-        let text = TextPainter(size: size)
+        let text = TextPainter(size: size, style: style)
 
         func drawPart(_ ctx: CGContext, _ i: Int, local: Double, alpha: CGFloat, textAlpha: CGFloat) async {
             switch parts[i] {
             case .scene(let scene, let d, let index):
                 switch scene.kind {
                 case .image(let img, let fit):
-                    if stills[i] == nil { stills[i] = prepareStill(img, size: size, fit: fit) }
+                    if stills[i] == nil { stills[i] = prepareStill(img, size: size, fit: fit, backdrop: style.backdrop, colorIndex: style.colorIndex) }
                     if let cg = stills[i] {
                         let p = CGFloat(min(1, max(0, local / d)))
                         let zoomIn = index % 2 == 0
-                        let s = zoomIn ? 1 + 0.10 * p : 1.10 - 0.10 * p
                         let fx = [0.5, 0.3, 0.7, 0.5][index % 4], fy = [0.4, 0.5, 0.5, 0.6][index % 4]
-                        let cx = size.width * fx, cy = size.height * fy
+                        var s: CGFloat = 1
+                        var cx = size.width * fx, pan: CGFloat = 0
+                        let cy = size.height * fy
+                        switch style.motion {
+                        case .still: break
+                        case .gentle: s = zoomIn ? 1 + 0.10 * p : 1.10 - 0.10 * p
+                        case .strong:
+                            // Immer mind. 12 % vergrößert → genug Rand für die Kamerafahrt (±4 %)
+                            s = zoomIn ? 1.12 + 0.12 * p : 1.24 - 0.12 * p
+                            cx = size.width * 0.5
+                            pan = (p - 0.5) * 0.08 * size.width * (index % 4 < 2 ? 1 : -1)
+                        }
                         ctx.saveGState()
                         ctx.setAlpha(alpha)
-                        ctx.translateBy(x: cx, y: cy)
+                        ctx.translateBy(x: cx + pan, y: cy)
                         ctx.scaleBy(x: s, y: s)
                         ctx.translateBy(x: -cx, y: -cy)
                         UIImage(cgImage: cg).draw(in: CGRect(origin: .zero, size: size))
@@ -169,12 +308,11 @@ enum PromoRenderer {
                         ctx.restoreGState()
                     }
                 }
-                let a = CGFloat(min(1, max(0, local / 0.4))) * textAlpha
                 if index == 0, !slogan.trimmingCharacters(in: .whitespaces).isEmpty {
-                    text.slogan(slogan.trimmingCharacters(in: .whitespacesAndNewlines), alpha: a, local: local)
+                    text.slogan(slogan.trimmingCharacters(in: .whitespacesAndNewlines), alpha: textAlpha, local: local)
                 }
                 let cap = scene.caption.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !cap.isEmpty { text.caption(cap, alpha: a) }
+                if !cap.isEmpty { text.caption(cap, alpha: textAlpha, local: local) }
             case .end(let card):
                 drawEnd(ctx, card: card, size: size, local: local, alpha: alpha)
             }
@@ -208,8 +346,37 @@ enum PromoRenderer {
             ctx.fill(CGRect(origin: .zero, size: size))
             if i > 0 && tSec < starts[i] + fade {
                 let p = CGFloat((tSec - starts[i]) / fade)
-                await drawPart(ctx, i - 1, local: tSec - starts[i - 1], alpha: 1, textAlpha: 1 - p)
-                await drawPart(ctx, i, local: tSec - starts[i], alpha: p, textAlpha: p)
+                let e = easeInOut(p)
+                let prev = tSec - starts[i - 1], cur = tSec - starts[i]
+                let W = size.width, H = size.height
+                switch style.transition.at(i) {
+                case .slide:
+                    ctx.saveGState(); ctx.translateBy(x: -e * W, y: 0)
+                    await drawPart(ctx, i - 1, local: prev, alpha: 1, textAlpha: 1)
+                    ctx.restoreGState()
+                    ctx.saveGState(); ctx.translateBy(x: (1 - e) * W, y: 0)
+                    await drawPart(ctx, i, local: cur, alpha: 1, textAlpha: 1)
+                    ctx.restoreGState()
+                case .zoom:
+                    // Alte Szene zoomt heran, neue kommt aus der Nähe zurück auf normale Größe
+                    let s1 = 1 + 0.25 * e, s2 = 1.25 - 0.25 * e
+                    ctx.saveGState(); ctx.translateBy(x: W / 2, y: H / 2); ctx.scaleBy(x: s1, y: s1); ctx.translateBy(x: -W / 2, y: -H / 2)
+                    await drawPart(ctx, i - 1, local: prev, alpha: 1, textAlpha: 1 - p)
+                    ctx.restoreGState()
+                    ctx.saveGState(); ctx.translateBy(x: W / 2, y: H / 2); ctx.scaleBy(x: s2, y: s2); ctx.translateBy(x: -W / 2, y: -H / 2)
+                    await drawPart(ctx, i, local: cur, alpha: e, textAlpha: e)
+                    ctx.restoreGState()
+                case .wipe:
+                    await drawPart(ctx, i - 1, local: prev, alpha: 1, textAlpha: 1)
+                    let x = e * W
+                    ctx.saveGState(); ctx.clip(to: CGRect(x: 0, y: 0, width: x, height: H))
+                    await drawPart(ctx, i, local: cur, alpha: 1, textAlpha: 1)
+                    ctx.restoreGState()
+                    if p < 1 { ctx.setFillColor(UIColor.white.cgColor); ctx.fill(CGRect(x: x - 2, y: 0, width: 4, height: H)) }
+                default:
+                    await drawPart(ctx, i - 1, local: prev, alpha: 1, textAlpha: 1 - p)
+                    await drawPart(ctx, i, local: cur, alpha: p, textAlpha: p)
+                }
             } else {
                 if i > 0 { stills[i - 1] = nil; clips[i - 1] = nil }
                 await drawPart(ctx, i, local: tSec - starts[i], alpha: 1, textAlpha: 1)
@@ -247,7 +414,7 @@ enum PromoRenderer {
     }
 
     /// Bild auf Videogröße: füllend – bei stark abweichendem Format (oder PDF) vollständig auf unscharfem Hintergrund.
-    static func prepareStill(_ image: UIImage, size: CGSize, fit: Bool) -> CGImage? {
+    static func prepareStill(_ image: UIImage, size: CGSize, fit: Bool, backdrop: PromoBackdrop = .blur, colorIndex: Int = 0) -> CGImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -262,8 +429,27 @@ enum PromoRenderer {
         let img = UIGraphicsImageRenderer(size: size, format: format).image { c in
             UIColor.black.setFill()
             c.fill(CGRect(origin: .zero, size: size))
-            if !fit && mismatch < 1.45 {
+            if !fit && (mismatch < 1.45 || backdrop == .fill) {
+                // „Bild füllen“: immer formatfüllend zuschneiden (außer PDF-Seiten)
                 image.draw(in: rect(cover))
+            } else if backdrop == .gradient {
+                // Farbverlauf in der Videofarbe, Bild vollständig mit weichem Schatten darauf
+                let col = colors.indices.contains(colorIndex) ? colors[colorIndex] : colors[0]
+                if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [col.1.cgColor, col.2.cgColor] as CFArray, locations: [0, 1]) {
+                    c.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: size.width * 0.3, y: size.height), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                }
+                let r = rect(min(size.width / isz.width, size.height / isz.height) * 0.9)
+                let radius = min(size.width, size.height) * 0.03
+                let path = UIBezierPath(roundedRect: r, cornerRadius: radius)
+                c.cgContext.saveGState()
+                c.cgContext.setShadow(offset: CGSize(width: 0, height: radius * 0.4), blur: radius, color: UIColor.black.withAlphaComponent(0.45).cgColor)
+                UIColor.black.setFill()
+                path.fill()
+                c.cgContext.restoreGState()
+                c.cgContext.saveGState()
+                path.addClip()
+                image.draw(in: r)
+                c.cgContext.restoreGState()
             } else {
                 // Unscharfer Hintergrund: stark verkleinert und wieder vergrößert
                 let small = image.scaled(maxSide: 40)
@@ -284,6 +470,17 @@ enum PromoRenderer {
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [c.1.cgColor, c.2.cgColor] as CFArray, locations: [0, 1]) {
             ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: size.width * 0.3, y: size.height), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
+        // Lebendiger Hintergrund: zwei weiche Lichtflecken wandern langsam über den Farbverlauf
+        let t = CGFloat(local)
+        let radius = min(size.width, size.height) * 0.75
+        func light(_ center: CGPoint, _ color: UIColor, _ strength: CGFloat) {
+            guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                     colors: [color.withAlphaComponent(strength).cgColor, color.withAlphaComponent(0).cgColor] as CFArray,
+                                     locations: [0, 1]) else { return }
+            ctx.drawRadialGradient(g, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+        }
+        light(CGPoint(x: size.width * (0.22 + 0.12 * sin(t * 1.3)), y: size.height * (0.22 + 0.05 * cos(t))), .white, 0.18)
+        light(CGPoint(x: size.width * (0.78 - 0.12 * sin(t)), y: size.height * (0.80 - 0.05 * cos(t * 1.2))), c.2, 0.35)
         let p = CGFloat(min(1, max(0, local / 0.5)))
         let scale = 0.92 + 0.08 * p
         ctx.translateBy(x: size.width / 2, y: size.height / 2)
@@ -329,7 +526,28 @@ enum PromoRenderer {
     final class TextPainter {
         let size: CGSize
         let minSide: CGFloat
-        init(size: CGSize) { self.size = size; minSide = min(size.width, size.height) }
+        let style: PromoStyle
+        init(size: CGSize, style: PromoStyle = PromoStyle()) { self.size = size; self.style = style; minSide = min(size.width, size.height) }
+
+        /// Ablauf der Text-Animation: Deckkraft, Verschiebung nach unten, Größe, sichtbare Zeichen.
+        private func step(_ text: String, local: Double, fade: CGFloat) -> (alpha: CGFloat, dy: CGFloat, scale: CGFloat, chars: Int) {
+            let t = CGFloat(local)
+            switch style.textAnim {
+            case .fade:
+                return (min(1, max(0, t / 0.4)) * fade, 0, 1, text.count)
+            case .rise:
+                let e = 1 - pow(1 - min(1, max(0, t / 0.55)), 3)
+                return (e * fade, (1 - e) * minSide * 0.08, 1, text.count)
+            case .pop:
+                let x = min(1, max(0, t / 0.45))
+                let c: CGFloat = 1.9
+                let back = 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
+                return (min(1, x * 2.5) * fade, 0, 0.5 + 0.5 * back, text.count)
+            case .type:
+                let perChar = min(0.045, 1.4 / CGFloat(max(1, text.count)))
+                return (min(1, max(0, t / 0.15)) * fade, 0, 1, min(text.count, max(1, Int(t / perChar))))
+            }
+        }
 
         static func attributed(_ text: String, size: CGFloat, bold: Bool, color: UIColor, shadow: NSShadow?) -> NSAttributedString {
             let para = NSMutableParagraphStyle()
@@ -343,31 +561,73 @@ enum PromoRenderer {
             return NSAttributedString(string: text.trimmingCharacters(in: .whitespacesAndNewlines), attributes: attrs)
         }
 
-        func caption(_ text: String, alpha: CGFloat) {
-            let s = Self.attributed(text, size: minSide * 0.055, bold: true, color: UIColor.white.withAlphaComponent(alpha), shadow: nil)
+        func caption(_ text: String, alpha fade: CGFloat, local: Double) {
+            let st = step(text, local: local, fade: fade)
+            let alpha = st.alpha
+            let shadowOnly = style.textStyle == .shadow
+            var shadow: NSShadow?
+            if shadowOnly {
+                shadow = NSShadow()
+                shadow?.shadowColor = UIColor.black.withAlphaComponent(alpha)
+                shadow?.shadowBlurRadius = 10
+                shadow?.shadowOffset = CGSize(width: 0, height: 3)
+            }
+            let fontSize = minSide * (shadowOnly ? 0.06 : 0.055)
+            let full = Self.attributed(text, size: fontSize, bold: true, color: UIColor.white.withAlphaComponent(alpha), shadow: shadow)
             let maxW = size.width * 0.82
-            let r = s.boundingRect(with: CGSize(width: maxW, height: minSide * 0.6), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).integral
+            let r = full.boundingRect(with: CGSize(width: maxW, height: minSide * 0.6), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).integral
             let padH = minSide * 0.04, padV = minSide * 0.025
-            // Im Hochformat höher, damit Bedienelemente von Reels/TikTok nichts verdecken
-            let bottom = size.height - size.height * (size.height > size.width ? 0.16 : 0.07)
+            // Im Hochformat höher, damit Bedienelemente von Reels/TikTok nichts verdecken (je Plattform)
+            let bottom = size.height - size.height * (style.bottomSafe ?? (size.height > size.width ? 0.16 : 0.07))
             let band = CGRect(x: size.width / 2 - r.width / 2 - padH, y: bottom - r.height - 2 * padV, width: r.width + 2 * padH, height: r.height + 2 * padV)
-            UIColor.black.withAlphaComponent(0.59 * alpha).setFill()
-            UIBezierPath(roundedRect: band, cornerRadius: minSide * 0.025).fill()
-            s.draw(with: CGRect(x: size.width / 2 - r.width / 2, y: band.minY + padV, width: r.width, height: r.height),
-                   options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            guard let ctx = UIGraphicsGetCurrentContext() else { return }
+            ctx.saveGState()
+            ctx.translateBy(x: 0, y: st.dy)
+            if st.scale != 1 {
+                ctx.translateBy(x: band.midX, y: band.midY); ctx.scaleBy(x: st.scale, y: st.scale); ctx.translateBy(x: -band.midX, y: -band.midY)
+            }
+            if !shadowOnly {
+                if style.textStyle == .color {
+                    let col = PromoRenderer.colors.indices.contains(style.colorIndex) ? PromoRenderer.colors[style.colorIndex] : PromoRenderer.colors[0]
+                    col.2.withAlphaComponent(0.92 * alpha).setFill()
+                } else {
+                    UIColor.black.withAlphaComponent(0.59 * alpha).setFill()
+                }
+                UIBezierPath(roundedRect: band, cornerRadius: minSide * 0.025).fill()
+            }
+            let shown = st.chars < text.count
+                ? Self.attributed(String(text.prefix(st.chars)), size: fontSize, bold: true, color: UIColor.white.withAlphaComponent(alpha), shadow: shadow)
+                : full
+            // Gleiche Box wie der ganze Text, damit sich beim Tippen nichts verschiebt
+            shown.draw(with: CGRect(x: size.width / 2 - r.width / 2, y: band.minY + padV, width: r.width, height: r.height),
+                       options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            ctx.restoreGState()
         }
 
-        func slogan(_ text: String, alpha: CGFloat, local: Double) {
+        func slogan(_ text: String, alpha fade: CGFloat, local: Double) {
+            let st = step(text, local: local, fade: fade)
+            let alpha = st.alpha
             let shadow = NSShadow()
             shadow.shadowColor = UIColor.black.withAlphaComponent(alpha)
             shadow.shadowBlurRadius = 12
             shadow.shadowOffset = CGSize(width: 0, height: 4)
-            let s = Self.attributed(text, size: minSide * 0.085, bold: true, color: UIColor.white.withAlphaComponent(alpha), shadow: shadow)
+            let full = Self.attributed(text, size: minSide * 0.085, bold: true, color: UIColor.white.withAlphaComponent(alpha), shadow: shadow)
             let maxW = size.width * 0.86
-            let r = s.boundingRect(with: CGSize(width: maxW, height: size.height * 0.5), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).integral
-            let rise = (1 - CGFloat(min(1, local / 0.6))) * minSide * 0.03
-            s.draw(with: CGRect(x: (size.width - maxW) / 2, y: size.height * 0.38 - r.height / 2 + rise, width: maxW, height: r.height),
-                   options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            let r = full.boundingRect(with: CGSize(width: maxW, height: size.height * 0.5), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).integral
+            // Bei „Einblenden“ wie bisher leicht von unten
+            let rise = style.textAnim == .fade ? (1 - CGFloat(min(1, local / 0.6))) * minSide * 0.03 : st.dy
+            let shown = st.chars < text.count
+                ? Self.attributed(String(text.prefix(st.chars)), size: minSide * 0.085, bold: true, color: UIColor.white.withAlphaComponent(alpha), shadow: shadow)
+                : full
+            guard let ctx = UIGraphicsGetCurrentContext() else { return }
+            ctx.saveGState()
+            if st.scale != 1 {
+                let cy = size.height * 0.38
+                ctx.translateBy(x: size.width / 2, y: cy); ctx.scaleBy(x: st.scale, y: st.scale); ctx.translateBy(x: -size.width / 2, y: -cy)
+            }
+            shown.draw(with: CGRect(x: (size.width - maxW) / 2, y: size.height * 0.38 - r.height / 2 + rise, width: maxW, height: r.height),
+                       options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            ctx.restoreGState()
         }
     }
 
@@ -433,6 +693,25 @@ struct PromoVideoView: View {
     @State private var resultURL: URL?
     @State private var error: String?
     @State private var info: String?
+    // Plattform & Stil
+    @State private var platform: PromoPlatform?
+    @State private var transition: PromoTransition = .fade
+    @State private var textAnim: PromoTextAnim = .fade
+    @State private var motion: PromoMotion = .gentle
+    @State private var backdrop: PromoBackdrop = .blur
+    @State private var textStyle: PromoTextStyle = .dark
+    // Video aus einer Idee
+    @State private var idea = ""
+    @State private var ideaCount = 5
+    @State private var ideaStatus: String?
+    @State private var ideaTask: Task<Void, Never>?
+
+    private var style: PromoStyle {
+        PromoStyle(transition: transition, textAnim: textAnim, motion: motion, backdrop: backdrop, textStyle: textStyle,
+                   colorIndex: endColor, bottomSafe: platform?.bottomSafe)
+    }
+
+    private var busy: Bool { progress != nil || ideaStatus != nil }
 
     private var endCard: PromoEndCard? {
         guard endOn, !(endName + endCta + endContact).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -445,6 +724,8 @@ struct PromoVideoView: View {
                 Text(L("Kurze Werbevideos für Reels, TikTok, WhatsApp-Status oder YouTube aus deinen Fotos, Videoclips und Dateien. Die KI schreibt auf Wunsch Slogan und Einblendungen. Das Video entsteht direkt auf deinem iPhone."))
                     .font(.callout).foregroundStyle(Theme.secondaryText)
 
+                ideaCard
+
                 heading("1. Fotos, Videos & Dateien")
                 HStack {
                     PhotosPicker(selection: $picks, maxSelectionCount: PromoRenderer.maxScenes, matching: .any(of: [.images, .videos])) {
@@ -453,7 +734,7 @@ struct PromoVideoView: View {
                     Button { session.externalPickerActive = true; showFiles = true } label: { Label(L("Dateien"), systemImage: "doc") }
                 }
                 .buttonStyle(.bordered).tint(Theme.cyan)
-                .disabled(progress != nil || loading)
+                .disabled(busy || loading)
                 Text(L("Dateien: PDF (Seiten werden zu Bildern), Word oder Text (z. B. Flyer, Speisekarte, Angebot) – die KI nutzt den Inhalt für die Werbetexte."))
                     .font(.caption).foregroundStyle(Theme.secondaryText)
                 if loading { HStack { ProgressView(); Text(L("Lese Dateien …")).font(.callout) } }
@@ -473,22 +754,60 @@ struct PromoVideoView: View {
                     sceneRow(index, scene)
                 }
 
-                heading("2. Format")
+                heading("2. Plattform & Format")
+                Text(L("Wo soll das Video laufen?")).font(.subheadline)
+                chips(PromoPlatform.allCases, selected: platform, label: { $0.label }) { p in
+                    platform = platform == p ? nil : p
+                    if let p = platform { format = p.format }
+                    resultURL = nil
+                }
                 Picker(L("Format"), selection: $format) {
                     ForEach(PromoFormat.allCases) { Text(L($0.title)).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .onChange(of: format) { _, f in
+                    // Eigene Formatwahl, die nicht zur Plattform passt → Plattform aufheben
+                    if platform?.format != f { platform = nil }
+                    resultURL = nil
+                }
+                if let p = platform {
+                    Text(L("Für \(p.label) optimiert: \(p.format.title), empfohlen höchstens \(p.maxSec) s, Einblendungen frei von den Bedienelementen der App."))
+                        .font(.caption).foregroundStyle(Theme.secondaryText)
+                }
 
                 heading("3. Werbetexte")
                 TextField(L("Was bewirbst du? (z. B. „Bäckerei Sonnenschein, Angebot der Woche“)"), text: $about, axis: .vertical).lineLimit(2...4)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 GradientButton(title: writing ? "KI schreibt …" : "Werbetexte mit KI schreiben", icon: "sparkles", busy: writing) { Task { await writeTexts() } }
-                    .disabled(!settings.hasKey || progress != nil)
+                    .disabled(!settings.hasKey || busy)
                 TextField(L("Slogan (groß auf der ersten Szene)"), text: $slogan)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
 
+                heading("4. Animation & Hintergrund")
+                styleRow("Übergang", PromoTransition.allCases, selected: transition, label: { $0.label }) { transition = $0 }
+                styleRow("Text erscheint", PromoTextAnim.allCases, selected: textAnim, label: { $0.label }) { textAnim = $0 }
+                styleRow("Bewegung der Fotos", PromoMotion.allCases, selected: motion, label: { $0.label }) { motion = $0 }
+                styleRow("Hintergrund (wenn ein Bild nicht ins Format passt)", PromoBackdrop.allCases, selected: backdrop, label: { $0.label }) { backdrop = $0 }
+                styleRow("Einblendungen", PromoTextStyle.allCases, selected: textStyle, label: { $0.label }) { textStyle = $0 }
+                Text(L("Farbe (Abschluss-Karte, Farbverlauf, farbiges Band)")).font(.subheadline)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(PromoRenderer.colors.indices, id: \.self) { i in
+                            let c = PromoRenderer.colors[i]
+                            Circle()
+                                .fill(LinearGradient(colors: [Color(c.1), Color(c.2)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 34, height: 34)
+                                .overlay(Circle().stroke(i == endColor ? Theme.cyan : Color.gray.opacity(0.5), lineWidth: i == endColor ? 3 : 1))
+                                .padding(2)
+                                .onTapGesture { endColor = i; resultURL = nil }
+                                .accessibilityLabel(L("Farbe \(c.0)"))
+                                .accessibilityAddTraits(i == endColor ? [.isButton, .isSelected] : .isButton)
+                        }
+                    }
+                }
+
                 HStack {
-                    heading("4. Abschluss-Karte")
+                    heading("5. Abschluss-Karte")
                     Spacer()
                     Toggle(L("Abschluss-Karte zeigen"), isOn: $endOn).labelsHidden()
                 }
@@ -497,21 +816,11 @@ struct PromoVideoView: View {
                     TextField(L("Aufruf (z. B. „Jetzt bestellen“)"), text: $endCta).padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                     TextField(L("Kontakt (Webseite, Telefon, Adresse)"), text: $endContact, axis: .vertical).lineLimit(1...3)
                         .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
-                    HStack(spacing: 12) {
-                        ForEach(PromoRenderer.colors.indices, id: \.self) { i in
-                            let c = PromoRenderer.colors[i]
-                            Circle()
-                                .fill(LinearGradient(colors: [Color(c.1), Color(c.2)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 34, height: 34)
-                                .overlay(Circle().stroke(i == endColor ? Theme.cyan : Color.gray.opacity(0.5), lineWidth: i == endColor ? 3 : 1))
-                                .onTapGesture { endColor = i }
-                                .accessibilityLabel("Farbe \(c.0)")
-                                .accessibilityAddTraits(i == endColor ? [.isButton, .isSelected] : .isButton)
-                        }
-                    }
+                    Text(L("Farbe unter „4. Animation & Hintergrund“. Der Hintergrund der Karte bewegt sich sanft."))
+                        .font(.caption).foregroundStyle(Theme.secondaryText)
                 }
 
-                heading("5. Länge & Musik")
+                heading("6. Länge & Musik")
                 HStack { Text("Sekunden pro Foto/Seite: \(String(format: "%.1f", photoSeconds))"); Slider(value: $photoSeconds, in: 1.5...5, step: 0.5) }
                 if scenes.contains(where: { if case .clip = $0.kind { return true } else { return false } }) {
                     HStack { Text("Höchstens Sekunden pro Clip: \(String(format: "%.1f", clipSeconds))"); Slider(value: $clipSeconds, in: 2...10, step: 0.5) }
@@ -529,12 +838,21 @@ struct PromoVideoView: View {
                 }
 
                 let total = PromoRenderer.total(scenes: scenes, photo: photoSeconds, clip: clipSeconds, endCard: endCard != nil)
+                if let p = platform, !scenes.isEmpty, total > Double(p.maxSec) {
+                    HStack {
+                        Text(L("Ca. \(Int(total.rounded())) s – für \(p.label) sind höchstens \(p.maxSec) s empfohlen."))
+                            .font(.caption).foregroundStyle(.orange)
+                        Spacer()
+                        Button(L("Auf \(p.maxSec) s kürzen")) { fitToPlatform(p) }
+                            .buttonStyle(.bordered).tint(Theme.cyan).disabled(busy)
+                    }
+                }
                 GradientButton(
                     title: progress != nil ? "Erstelle Werbevideo … \(Int((progress ?? 0) * 100)) %"
                         : scenes.isEmpty ? "Erst Fotos, Videos oder Dateien hinzufügen" : "Werbevideo erstellen (ca. \(Int(total.rounded())) s)",
                     icon: "play.rectangle", busy: progress != nil
                 ) { Task { await create() } }
-                .disabled(scenes.isEmpty)
+                .disabled(scenes.isEmpty || busy)
                 if let progress {
                     ProgressView(value: progress)
                     Text(L("Bitte die App geöffnet lassen – Clips brauchen etwas länger.")).font(.caption).foregroundStyle(Theme.secondaryText)
@@ -579,6 +897,191 @@ struct PromoVideoView: View {
         })
     }
 
+    /// Schnellstart: Video aus einer Idee (KI plant, malt Bilder und erstellt das Video).
+    private var ideaCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L("Schnellstart: Video aus einer Idee"), systemImage: "lightbulb")
+                .font(.headline).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+            Text(L("Beschreibe nur deine Idee – die KI schreibt die Texte, malt passende Bilder und erstellt daraus das Video. Ganz ohne eigene Fotos."))
+                .font(.caption).foregroundStyle(Theme.secondaryText)
+            TextField(L("Deine Idee (z. B. „Eröffnung meines Cafés am Samstag“)"), text: $idea, axis: .vertical)
+                .lineLimit(2...4)
+                .padding(10).background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 10))
+                .disabled(busy)
+            Picker(L("Szenen:"), selection: $ideaCount) {
+                ForEach([4, 5, 6], id: \.self) { Text(L("\($0) Szenen")).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .disabled(busy)
+            if let ideaStatus {
+                HStack {
+                    ProgressView()
+                    Text(L(ideaStatus)).font(.callout)
+                    Spacer()
+                    Button(L("Abbrechen")) { ideaTask?.cancel(); ideaTask = nil; self.ideaStatus = nil }
+                }
+            } else {
+                GradientButton(title: "Video aus Idee erstellen", icon: "sparkles", busy: false) {
+                    ideaTask = Task { await createFromIdea() }
+                }
+                .disabled(!settings.hasKey || busy || idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Text(L("Dauert je Bild ca. 10–30 Sekunden. Bilder kommen vom eingestellten Bildgenerator (Optionen → Bildgenerator). Danach kannst du alles ändern."))
+                .font(.caption2).foregroundStyle(Theme.secondaryText)
+        }
+        .card()
+    }
+
+    /// Auswahl als Kapseln (seitlich scrollbar), ausgewählte farbig.
+    private func chips<T: Hashable>(_ options: [T], selected: T?, label: @escaping (T) -> String, onTap: @escaping (T) -> Void) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(options, id: \.self) { o in
+                    Button { onTap(o) } label: {
+                        Text(L(label(o))).font(.callout)
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(o == selected ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
+                            .foregroundStyle(o == selected ? Theme.onAccent : Theme.text)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(o == selected ? .isSelected : [])
+                }
+            }
+        }
+        .disabled(busy)
+    }
+
+    private func styleRow<T: Hashable>(_ title: String, _ options: [T], selected: T, label: @escaping (T) -> String, onTap: @escaping (T) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L(title)).font(.subheadline)
+            chips(options, selected: selected, label: label) { onTap($0); resultURL = nil }
+        }
+    }
+
+    /// Kürzt die Sekunden pro Foto (und ggf. pro Clip) auf die empfohlene Länge der Plattform.
+    private func fitToPlatform(_ p: PromoPlatform) {
+        guard !scenes.isEmpty else { return }
+        let maxS = Double(p.maxSec)
+        let hasEnd = endCard != nil
+        let parts = scenes.count + (hasEnd ? 1 : 0)
+        let fixed = (hasEnd ? PromoRenderer.endDuration : 0) - PromoRenderer.fade * Double(parts - 1)
+        let photos = scenes.filter { if case .image = $0.kind { return true } else { return false } }.count
+        func clipSum(_ c: Double) -> Double {
+            scenes.filter { if case .clip = $0.kind { return true } else { return false } }
+                .map { PromoRenderer.duration($0, photo: 0, clip: c) }.reduce(0, +)
+        }
+        if photos > 0 {
+            var ps = (maxS - fixed - clipSum(clipSeconds)) / Double(photos)
+            if ps < 1.5 {
+                clipSeconds = 2
+                ps = (maxS - fixed - clipSum(2)) / Double(photos)
+            }
+            photoSeconds = min(5, max(1.5, (ps * 2).rounded(.down) / 2))
+        } else {
+            let cs = (maxS - fixed) / Double(scenes.count)
+            clipSeconds = min(10, max(2, (cs * 2).rounded(.down) / 2))
+        }
+        resultURL = nil
+        let total = PromoRenderer.total(scenes: scenes, photo: photoSeconds, clip: clipSeconds, endCard: hasEnd)
+        info = total <= maxS ? "Länge angepasst: ca. \(Int(total.rounded())) s." : "Kürzer geht es mit diesen Szenen nicht (ca. \(Int(total.rounded())) s) – entferne einzelne Szenen."
+    }
+
+    /// Video aus einer Idee: KI plant Slogan, Szenen (Einblendung + Bildbeschreibung), Aufruf und Stil,
+    /// dann wird je Szene ein Bild erzeugt und das Video sofort erstellt.
+    @MainActor
+    private func createFromIdea() async {
+        let text = idea.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, progress == nil else { return }
+        error = nil; info = nil
+        ideaStatus = "Die KI plant dein Video …"
+        defer { ideaStatus = nil; ideaTask = nil }
+        let where_ = platform?.label ?? format.title
+        let colorNames = PromoRenderer.colors.map { $0.0 }.joined(separator: ", ")
+        let prompt = """
+        Plane ein kurzes Werbevideo für \(where_) (\(format.title)) zu dieser Idee:
+        "\(text)"
+
+        Antworte nur als JSON-Objekt mit den Feldern:
+        "about": was beworben wird (1 kurzer Satz),
+        "slogan": kurzer, einprägsamer Werbeslogan (max. 8 Wörter),
+        "scenes": Liste mit genau \(ideaCount) Szenen in sinnvoller Reihenfolge (Aufhänger, Inhalt, Abschluss), je ein Objekt mit
+          "caption": Einblendung (max. 6 Wörter, ohne Emojis) und
+          "image_prompt": detaillierte englische Bildbeschreibung für einen Bildgenerator (Motiv, Umgebung, Licht, Farben, Kamera), fotorealistische Werbefotografie, KEIN Text, keine Buchstaben, keine Logos im Bild,
+        "cta": Aufruf zum Handeln (max. 4 Wörter),
+        "name": Firmen- oder Produktname nur wenn in der Idee genannt, sonst leer,
+        "color": eine von \(colorNames) – passend zur Stimmung,
+        "transition": eine von Überblenden, Schieben, Zoom, Wischen,
+        "text_animation": eine von Einblenden, Hochgleiten, Aufpoppen, Schreibmaschine.
+        Texte auf Deutsch (image_prompt auf Englisch), werbewirksam und ehrlich: keine erfundenen Preise, Adressen, Telefonnummern oder Versprechen.
+        """
+        let messages = [
+            ApiMessage(role: "system", text: "Du bist ein erfahrener Werbetexter und Art Director für Social-Media-Videos."),
+            ApiMessage(role: "user", text: prompt),
+        ]
+        var raw = ""
+        var lastError: Error?
+        var seen = Set<String>()
+        for m in [settings.chatModel, MistralClient.fallbackModel, "mistral-medium-latest"] where seen.insert(m).inserted {
+            do {
+                raw = try await MistralClient.shared.complete(key: settings.key, model: m, messages: messages, json: true, temperature: 0.8)
+                if !raw.isEmpty { break }
+            } catch let e as APIError where e.code == 401 || e.code == 429 {
+                error = friendly(e); return
+            } catch {
+                if Task.isCancelled { return }
+                lastError = error
+            }
+        }
+        guard let start = raw.firstIndex(of: "{"), let end = raw.lastIndex(of: "}"),
+              let data = String(raw[start...end]).data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let plan = o["scenes"] as? [[String: Any]], !plan.isEmpty else {
+            error = lastError.map(friendly) ?? "Die KI hat keinen verwertbaren Plan geliefert."
+            return
+        }
+        func str(_ k: String) -> String { (o[k] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        if about.trimmingCharacters(in: .whitespaces).isEmpty, !str("about").isEmpty { about = String(str("about").prefix(500)) }
+        if !str("slogan").isEmpty { slogan = String(str("slogan").prefix(80)) }
+        if !str("cta").isEmpty { endCta = String(str("cta").prefix(40)) }
+        if endName.isEmpty, !str("name").isEmpty { endName = String(str("name").prefix(60)) }
+        if let i = PromoRenderer.colors.firstIndex(where: { $0.0.lowercased() == str("color").lowercased() }) { endColor = i }
+        if let t = PromoTransition.allCases.first(where: { $0.label.lowercased() == str("transition").lowercased() }) { transition = t }
+        if let a = PromoTextAnim.allCases.first(where: { $0.label.lowercased() == str("text_animation").lowercased() }) { textAnim = a }
+        endOn = true
+        let wanted = Array(plan.prefix(max(0, PromoRenderer.maxScenes - scenes.count)))
+        guard !wanted.isEmpty else { error = "Kein Platz mehr – höchstens \(PromoRenderer.maxScenes) Szenen."; return }
+        let aspect = Double(format.size.width / format.size.height)
+        var made = 0
+        var imageError: Error?
+        for (k, sc) in wanted.enumerated() {
+            if Task.isCancelled { return }
+            ideaStatus = "Bild \(k + 1) von \(wanted.count) wird gemalt …"
+            let caption = String(((sc["caption"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+            var imagePrompt = ((sc["image_prompt"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if imagePrompt.isEmpty { imagePrompt = "\(text), \(caption)" }
+            imagePrompt += ", professional advertising photo, high detail, no text, no letters, no logo"
+            do {
+                let (data, _) = try await ImageService.generate(prompt: imagePrompt, aspect: aspect, settings: settings)
+                guard let img = UIImage(data: data) else { continue }
+                let small = img.scaled(maxSide: 1600)
+                scenes.append(PromoScene(kind: .image(small, fit: false), label: "KI-Bild", caption: caption, thumb: Self.thumb(small)))
+                made += 1
+            } catch {
+                if Task.isCancelled { return }
+                ErrorLog.report(error, context: "Werbevideo-Idee (Bild)")
+                imageError = error
+            }
+        }
+        guard made > 0 else {
+            error = "Es konnte kein Bild erzeugt werden: \(imageError.map(friendly) ?? "unbekannter Fehler")"
+            return
+        }
+        resultURL = nil
+        ideaStatus = nil
+        await create()
+        if made < wanted.count { info = "\(wanted.count - made) Bild(er) konnten nicht erzeugt werden – das Video entstand mit \(made) Szenen." }
+    }
+
     private func heading(_ text: String) -> some View {
         Text(L(text)).font(.headline).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
     }
@@ -613,7 +1116,7 @@ struct PromoVideoView: View {
                     .accessibilityLabel("Szene \(index + 1) nach unten")
             }
             .buttonStyle(.borderless)
-            .disabled(progress != nil)
+            .disabled(busy)
         }
         .card()
     }
@@ -772,7 +1275,7 @@ struct PromoVideoView: View {
         defer { progress = nil }
         do {
             let video = try await PromoRenderer.render(
-                format: format, scenes: scenes, photo: photoSeconds, clip: clipSeconds, slogan: slogan, endCard: endCard
+                format: format, scenes: scenes, photo: photoSeconds, clip: clipSeconds, slogan: slogan, endCard: endCard, style: style
             ) { p in Task { @MainActor in if progress != nil { progress = p * 0.92 } } }
             if let musicURL {
                 do {
