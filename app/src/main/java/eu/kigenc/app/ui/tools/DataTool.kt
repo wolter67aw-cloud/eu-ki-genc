@@ -49,6 +49,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
@@ -56,6 +58,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import eu.kigenc.app.data.ImageUtils
 import eu.kigenc.app.data.report
 import eu.kigenc.app.ui.components.shareImage
+import eu.kigenc.app.ui.components.AnnounceWhenFinished
+import eu.kigenc.app.ui.components.a11yLabel
+import eu.kigenc.app.ui.components.asHeading
 import kotlin.math.sqrt
 
 /** CSV-Einlesen und einfache Statistik – komplett auf dem Gerät. */
@@ -314,6 +319,7 @@ fun DataScreen(vm: DataViewModel, onBack: () -> Unit, modifier: Modifier = Modif
     var pasted by rememberSaveable { mutableStateOf("") }
     var question by rememberSaveable { mutableStateOf("") }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::load) }
+    AnnounceWhenFinished(busy, message == null && (output.isNotEmpty() || charts.isNotEmpty()), "Auswertung fertig – Ergebnis unten")
 
     ToolScaffold("Daten-Analyse", onBack, modifier, message, vm::clearMessage) { inner ->
         LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
@@ -344,8 +350,15 @@ fun DataScreen(vm: DataViewModel, onBack: () -> Unit, modifier: Modifier = Modif
             }
             if (table.size >= 2) {
                 item {
-                    Text("${name ?: "Tabelle"} – Vorschau", style = MaterialTheme.typography.titleSmall)
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Text("${name ?: "Tabelle"} – Vorschau", style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
+                    // TalkBack: statt jede (aufgefüllte) Zelle einzeln vorzulesen, eine kurze Zusammenfassung der Tabelle
+                    val tableSummary = eu.kigenc.app.i18n.I18n.tr(
+                        "Tabelle mit ${table.size - 1} Zeilen und ${table.first().size} Spalten. Spalten: ${table.first().joinToString(", ")}"
+                    )
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = tableSummary }
+                    ) {
                         Column(Modifier.horizontalScroll(rememberScrollState()).padding(10.dp)) {
                             table.take(9).forEachIndexed { i, r ->
                                 Row {
@@ -386,7 +399,7 @@ fun DataScreen(vm: DataViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                     OutlinedButton(onClick = { vm.analyzeWithCode(question) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text("Mit Code genau berechnen (inkl. Diagramm)")
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().a11yLabel("Wird ausgewertet …"))
                 }
                 if (output.isNotEmpty()) item { ResultCard(output, busy, "data-ai") }
                 items(charts.size) { i ->
@@ -397,7 +410,7 @@ fun DataScreen(vm: DataViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                             bmp, "Diagramm ${i + 1}",
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .clickable { context.shareImage(f) }
+                                .clickable(onClickLabel = eu.kigenc.app.i18n.I18n.tr("Teilen")) { context.shareImage(f) }
                         )
                     }
                 }

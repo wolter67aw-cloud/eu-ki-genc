@@ -3,6 +3,9 @@
 package eu.kigenc.app.ui.studio
 
 import eu.kigenc.app.ui.components.SpeechInputButton
+import eu.kigenc.app.ui.components.AnnounceWhenFinished
+import eu.kigenc.app.ui.components.a11yLabel
+import eu.kigenc.app.ui.components.asHeading
 import eu.kigenc.app.ui.components.SpeechLanguageChip
 import eu.kigenc.app.ui.components.appendSpoken
 import android.graphics.BitmapFactory
@@ -183,6 +186,7 @@ private fun TextStudio(
     reportText?.let { ReportDialog(contentExcerpt = it, kind = "Text", onDismiss = { reportText = null }) }
     var targetLanguage by rememberSaveable { mutableStateOf("Englische") }
     var speechLang by rememberSaveable { mutableStateOf(eu.kigenc.app.i18n.I18n.speechTag()) }
+    AnnounceWhenFinished(state.textBusy, state.error == null && state.textOutput.isNotEmpty(), "Text fertig – Ergebnis unten")
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -270,7 +274,7 @@ private fun TextStudio(
                 if (state.textBusy) {
                     OutlinedButton(onClick = vm::stopText) { Text("Stoppen") }
                     Spacer(Modifier.size(12.dp))
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(22.dp).a11yLabel("Wird erstellt …"), strokeWidth = 2.dp)
                 } else {
                     Button(
                         onClick = { vm.generateText(input, targetLanguage) },
@@ -292,6 +296,12 @@ private fun TextStudio(
                         .padding(horizontal = 16.dp)
                 ) {
                     Column(Modifier.padding(16.dp)) {
+                        Text(
+                            "Ergebnis",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.asHeading().padding(bottom = 4.dp)
+                        )
                         MarkdownText(state.textOutput, onCopyCode = copy)
                         if (!state.textBusy) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +313,7 @@ private fun TextStudio(
                                 }) {
                                     Icon(
                                         if (speakingId == "studio") Icons.Outlined.StopCircle else Icons.Outlined.RecordVoiceOver,
-                                        "Vorlesen", Modifier.size(20.dp)
+                                        if (speakingId == "studio") "Vorlesen stoppen" else "Vorlesen", Modifier.size(20.dp)
                                     )
                                 }
                                 IconButton(onClick = { context.shareText(state.textOutput) }) {
@@ -344,6 +354,7 @@ private fun ImageStudio(
     var fullscreen by remember { mutableStateOf<GeneratedImageItem?>(null) }
     var reportImage by remember { mutableStateOf<String?>(null) }
     reportImage?.let { ReportDialog(contentExcerpt = "Bild zum Prompt: $it", kind = "Bild", onDismiss = { reportImage = null }) }
+    AnnounceWhenFinished(state.imageBusy, state.error == null && state.images.isNotEmpty(), "Bild fertig")
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -413,7 +424,7 @@ private fun ImageStudio(
                 }
                 if (state.imageBusy) {
                     Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(Modifier.fillMaxWidth().a11yLabel("Bild wird gemalt …"))
                     Text(
                         "Das dauert meist 10–30 Sekunden.",
                         style = MaterialTheme.typography.labelSmall,
@@ -433,7 +444,7 @@ private fun ImageStudio(
                                 "So hat die KI deine Vorlagen erkannt:",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(top = 8.dp)
+                                modifier = Modifier.padding(top = 8.dp).asHeading()
                             )
                             Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             if (!state.hasFaithfulEditing) {
@@ -475,7 +486,7 @@ private fun ImageStudio(
                             .fillMaxWidth()
                             .aspectRatio(bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1))
                             .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                            .clickable { fullscreen = item }
+                            .clickable(onClickLabel = eu.kigenc.app.i18n.I18n.tr("Groß anzeigen")) { fullscreen = item }
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -503,7 +514,7 @@ private fun ImageStudio(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 200.dp)
-                    .clickable { fullscreen = null },
+                    .clickable(onClickLabel = eu.kigenc.app.i18n.I18n.tr("Schließen")) { fullscreen = null },
                 contentAlignment = Alignment.Center
             ) {
                 if (bitmap != null) {
@@ -590,7 +601,7 @@ private fun AttachmentPickers(
                 leadingIcon = { Icon(Icons.Outlined.Collections, null, Modifier.size(18.dp)) }
             )
         }
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp).a11yLabel("Anhänge werden geladen …"), strokeWidth = 2.dp)
     }
 }
 

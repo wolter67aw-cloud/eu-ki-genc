@@ -34,7 +34,7 @@ struct StudioView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker(L(""), selection: $mode) {
+                Picker(L("Studio"), selection: $mode) {
                     Text(L("Texte")).tag(0)
                     Text(L("Bilder")).tag(1)
                 }
@@ -76,6 +76,7 @@ struct TextStudio: View {
                                     .background(template == t ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.card), in: Capsule())
                                     .foregroundStyle((template == t) ? Theme.onAccent : Theme.text)
                             }
+                            .accessibilityAddTraits(template == t ? .isSelected : [])
                         }
                     }
                 }
@@ -114,6 +115,8 @@ struct TextStudio: View {
                 if let error { ErrorCard(message: error) }
                 if !result.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
+                        Text(L("Ergebnis")).font(.caption.bold()).foregroundStyle(Theme.cyan)
+                            .accessibilityAddTraits(.isHeader)
                         MarkdownView(text: result)
                         if !busy { ResultActions(text: result, kind: template.title) }
                     }
@@ -144,6 +147,7 @@ struct TextStudio: View {
                 if !Task.isCancelled { self.error = friendly(error) }
             }
             busy = false
+            if !Task.isCancelled && error == nil && !result.isEmpty { A11y.announce("Text fertig – Ergebnis unten") }
         }
     }
 }
@@ -182,7 +186,7 @@ struct ImageStudio: View {
                 .tint(Theme.cyan)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Referenzen (Fotos/Videos)")).font(.subheadline.bold())
+                    Text(L("Referenzen (Fotos/Videos)")).font(.subheadline.bold()).accessibilityAddTraits(.isHeader)
                     Text(references.isEmpty ? "Optional: mehrere Bilder oder Videos als Vorlage." :
                          settings.canEditFaithfully ? "Gesichtstreue Bearbeitung mit FLUX Kontext aktiv." :
                          "Die KI beschreibt die Vorlagen und erzeugt daraus ein neues Bild. Für echte Gesichtstreue den Black-Forest-Labs-Schlüssel eintragen.")
@@ -193,11 +197,12 @@ struct ImageStudio: View {
 
                 GradientButton(title: busy ? "Bild wird erzeugt …" : "Bild erzeugen", icon: "photo.badge.plus", busy: busy) { Task { await generate() } }
                     .disabled(prompt.trimmingCharacters(in: .whitespaces).isEmpty && references.isEmpty)
-                if busy && !step.isEmpty { Text(L(step)).font(.callout).foregroundStyle(Theme.cyan) }
+                if busy && !step.isEmpty { Text(L(step)).font(.callout).foregroundStyle(Theme.cyan).accessibilityAddTraits(.updatesFrequently) }
                 if let error { ErrorCard(message: error) }
                 if let image {
                     VStack(alignment: .leading, spacing: 10) {
                         Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
+                            .accessibilityLabel(prompt.isEmpty ? L("Erzeugtes Bild") : prompt)
                         Text(L(info)).font(.caption).foregroundStyle(Theme.secondaryText)
                         ResultActions(text: prompt, image: image, kind: "Bild")
                     }
@@ -224,6 +229,7 @@ struct ImageStudio: View {
                 let data = try await ImageService.editFaithfully(key: settings.effectiveBflKey, instruction: instruction, images: refImages)
                 image = UIImage(data: data)
                 info = "Black Forest Labs · FLUX Kontext (gesichtstreu)"
+                A11y.announce("Bild fertig")
                 return
             }
             var full = userPrompt
@@ -242,6 +248,7 @@ struct ImageStudio: View {
             let (data, provider) = try await ImageService.generate(prompt: "\(full), \(style)", aspect: ratio, settings: settings)
             image = UIImage(data: data)
             info = provider
+            A11y.announce("Bild fertig")
         } catch {
             ErrorLog.report(error, context: "Studio Bild")
             self.error = friendly(error)

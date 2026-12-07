@@ -2,6 +2,20 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
+// MARK: Bedienungshilfen
+
+/// VoiceOver: kurze Ansage, z. B. wenn ein Ergebnis fertig ist. Ohne VoiceOver passiert nichts.
+enum A11y {
+    static func announce(_ message: String) {
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        let text = L(message)
+        // kurz warten, damit die Ansage nicht vom Neuaufbau der Ansicht verschluckt wird
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            UIAccessibility.post(notification: .announcement, argument: text)
+        }
+    }
+}
+
 // MARK: Markdown mit Codeblöcken
 
 struct MarkdownView: View {

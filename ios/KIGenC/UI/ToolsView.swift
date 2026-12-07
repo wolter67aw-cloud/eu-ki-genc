@@ -709,7 +709,10 @@ struct DataToolView: View {
                     .font(.system(.footnote, design: .monospaced))
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                 Button(L("Statistik berechnen")) { stats = DataStats.describe(csv) }.disabled(csv.isEmpty)
-                if !stats.isEmpty { Text(L(stats)).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).card() }
+                if !stats.isEmpty {
+                    Text(L("Statistik")).font(.subheadline.bold()).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+                    Text(L(stats)).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).card()
+                }
                 TextField(L("Frage an die KI"), text: $question, axis: .vertical).lineLimit(2...4)
                     .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                 GradientButton(title: "KI-Analyse", icon: "chart.bar.xaxis", busy: busy) { Task { await analyze() } }
@@ -720,11 +723,17 @@ struct DataToolView: View {
                 .buttonStyle(.bordered).tint(Theme.cyan)
                 .disabled(csv.isEmpty || !settings.hasKey || busy)
                 if let error { ErrorCard(message: error) }
-                if !answer.isEmpty { VStack(alignment: .leading) { MarkdownView(text: answer); ResultActions(text: answer, kind: "Datenanalyse") }.card() }
+                if !answer.isEmpty {
+                    VStack(alignment: .leading) {
+                        Text(L("Ergebnis")).font(.caption.bold()).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+                        MarkdownView(text: answer)
+                        ResultActions(text: answer, kind: "Datenanalyse")
+                    }.card()
+                }
                 ForEach(Array(charts.enumerated()), id: \.offset) { i, img in
                     VStack(alignment: .leading, spacing: 6) {
                         Image(uiImage: img).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
-                            .accessibilityLabel("Diagramm \(i + 1)")
+                            .accessibilityLabel(L("Diagramm \(i + 1)"))
                         ResultActions(text: "", image: img, kind: "Diagramm")
                     }
                     .card()
@@ -756,6 +765,7 @@ struct DataToolView: View {
             }
             answer = run.markdown
             charts = run.images.compactMap { UIImage(data: $0) }
+            A11y.announce("Auswertung fertig – Ergebnis unten")
         } catch {
             ErrorLog.report(error, context: "Datenanalyse (Code)")
             self.error = friendly(error)
@@ -770,6 +780,7 @@ struct DataToolView: View {
         do {
             let prompt = "\(question)\n\nBerechnete Statistik:\n\(stats)\n\nDaten\(name.isEmpty ? "" : " (\(name))"):\n\(csv.prefix(25_000))"
             for try await c in MistralClient.shared.stream(key: settings.key, model: settings.chatModel, messages: [ApiMessage(role: "user", text: prompt)]) { answer += c }
+            A11y.announce("Auswertung fertig – Ergebnis unten")
         } catch {
             ErrorLog.report(error, context: "Datenanalyse")
             self.error = friendly(error)
