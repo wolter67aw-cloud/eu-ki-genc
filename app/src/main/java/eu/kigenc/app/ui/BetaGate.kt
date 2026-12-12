@@ -97,6 +97,23 @@ object Beta {
         context.getSharedPreferences("beta", Context.MODE_PRIVATE).edit().putString("code", normalize(code)).apply()
     }
 
+    /** Play-Test: Code, mit dem die App den Test-Schlüssel ohne Eingabe selbst freischaltet (leer = aus). */
+    val autoCode: String get() = if (codeUnlock) BuildConfig.PLAY_AUTO_CODE else ""
+
+    /** true, wenn der Test-Schlüssel automatisch (ohne persönlichen Code) hinterlegt ist. */
+    val autoKeyAvailable: Boolean get() = autoCode.isNotBlank() && BuildConfig.BETA_KEY_BLOBS.isNotBlank()
+
+    /**
+     * Schaltet den Test-Schlüssel frei: mit dem gespeicherten persönlichen Code, sonst – im Play-Test – automatisch.
+     * Ein eigener Schlüssel des Nutzers hat in den Einstellungen weiterhin Vorrang.
+     */
+    suspend fun ensureSharedKey(context: Context): String? {
+        if (!codeUnlock) return null
+        sharedKey.value?.let { return it }
+        storedCode(context)?.let { code -> unlockSharedKey(code)?.let { return it } }
+        return if (autoKeyAvailable) unlockSharedKey(autoCode) else null
+    }
+
     /** Gemeinsamer Mistral-Schlüssel der Testversion (nur im Arbeitsspeicher, nach Entschlüsselung mit dem Zugangscode). */
     val sharedKey = MutableStateFlow<String?>(null)
 
@@ -144,7 +161,7 @@ fun BetaGate(content: @Composable () -> Unit) {
         // Play-Version: einen früher eingegebenen Tester-Code wieder freischalten (ohne Sperrbildschirm)
         if (Beta.codeUnlock) {
             val context = LocalContext.current
-            LaunchedEffect(Unit) { Beta.storedCode(context)?.let { Beta.unlockSharedKey(it) } }
+            LaunchedEffect(Unit) { Beta.ensureSharedKey(context) }
         }
         content()
         return
@@ -260,7 +277,13 @@ fun TesterCodeField(modifier: Modifier = Modifier, onUnlocked: () -> Unit = {}) 
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (shared != null) {
+        if (shared != null && Beta.autoKeyAvailable && Beta.storedCode(context) == null) {
+            // Play-Test: Schlüssel ist schon hinterlegt – kein Code nötig
+            Text(
+                "✓ Test-Schlüssel ist bereits hinterlegt (bis ${Beta.codeExpiryText()}) – du musst nichts eintragen.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            )
+        } else if (shared != null) {
             Text(
                 "✓ Tester-Zugang aktiv (bis ${Beta.codeExpiryText()}) – du brauchst keinen eigenen Mistral-Schlüssel.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,

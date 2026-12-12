@@ -24,6 +24,9 @@ val betaKeyBlobs = providers.gradleProperty("betaKeyBlobs").orNull ?: ""
 val betaBflBlobs = providers.gradleProperty("betaBflBlobs").orNull ?: ""
 // Play-Version: Tester können sich bis zu diesem Datum per Zugangscode freischalten (gemeinsamer Test-Schlüssel)
 val playCodeExpiresMillis = LocalDate.parse(providers.gradleProperty("playCodeExpires").orNull ?: "2027-01-31")
+// Play-Test: Test-Schlüssel automatisch freischalten (ohne Code-Eingabe), solange CODE_EXPIRES nicht erreicht ist
+// Der Code steht NICHT im Repository: er kommt beim Build aus dem GitHub-Secret PLAY_AUTO_CODE.
+val playAutoCode = providers.environmentVariable("PLAY_AUTO_CODE").orNull?.trim() ?: ""
     .atTime(23, 59, 59).atZone(ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli()
 
 android {
@@ -53,6 +56,7 @@ android {
             buildConfigField("String", "BETA_BFL_BLOBS", "\"\"")
             buildConfigField("boolean", "CODE_UNLOCK", "false")
             buildConfigField("long", "CODE_EXPIRES", "0L")
+            buildConfigField("String", "PLAY_AUTO_CODE", "\"\"")
         }
         create("play") {
             dimension = "store"
@@ -65,6 +69,7 @@ android {
             buildConfigField("String", "BETA_BFL_BLOBS", "\"$betaBflBlobs\"")
             buildConfigField("boolean", "CODE_UNLOCK", "true")
             buildConfigField("long", "CODE_EXPIRES", "${playCodeExpiresMillis}L")
+            buildConfigField("String", "PLAY_AUTO_CODE", "\"$playAutoCode\"")
         }
         // Testversion für 12 Personen, 30 Tage gültig – eigene App neben der normalen Version
         create("beta") {
@@ -80,6 +85,7 @@ android {
             buildConfigField("String", "BETA_BFL_BLOBS", "\"$betaBflBlobs\"")
             buildConfigField("boolean", "CODE_UNLOCK", "false")
             buildConfigField("long", "CODE_EXPIRES", "0L")
+            buildConfigField("String", "PLAY_AUTO_CODE", "\"\"")
         }
     }
 

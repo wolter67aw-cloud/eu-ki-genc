@@ -76,6 +76,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: eukigenc
+          # Play-Test: Code zum automatischen Freischalten des Test-Schlüssels (nur als Secret, nie im Repository)
+          PLAY_AUTO_CODE: ${{ secrets.PLAY_AUTO_CODE }}
         run: |
           chmod +x gradlew
           ./gradlew assembleGithubRelease assembleBetaRelease bundlePlayRelease --stacktrace

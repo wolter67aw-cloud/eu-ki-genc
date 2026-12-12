@@ -126,6 +126,8 @@ fun MainScreen(
     var showConsent by rememberSaveable { mutableStateOf(!AiConsent.given(context)) }
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences("app_state", Context.MODE_PRIVATE)
+        // Play-Test: hinterlegten Test-Schlüssel zuerst freischalten, damit die Einrichtung nicht nach einem Schlüssel fragt
+        eu.kigenc.app.ui.Beta.ensureSharedKey(context)
         if (!prefs.getBoolean("onboarding_done", false) && !app.settings.current().hasKey) showOnboarding = true
     }
     var updateDismissed by rememberSaveable { mutableStateOf(false) }

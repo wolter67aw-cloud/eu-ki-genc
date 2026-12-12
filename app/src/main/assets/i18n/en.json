@@ -1511,5 +1511,6 @@
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du deinen eigenen verwenden.": "✓ Test key active – a Mistral key is already included in the test version. You don't need to enter anything. Optionally, you can use your own.",
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.": "✓ Test key active – a Mistral key is already included in the test version. You don't need to enter anything. Optionally, you can use your own key here.",
 "✓ Test-Schlüssel aktiv – in der Testversion ist bereits ein Black-Forest-Labs-Schlüssel hinterlegt. Du musst nichts eintragen.": "✓ Test key active – a Black Forest Labs key is already included in the test version. You don't need to enter anything.",
+"✓ Test-Schlüssel ist bereits hinterlegt (bis {0}) – du musst nichts eintragen.": "✓ A test key is already set up (until {0}) – you don't need to enter anything.",
 "✓ Tester-Zugang aktiv (bis {0}) – du brauchst keinen eigenen Mistral-Schlüssel.": "✓ Tester access active (until {0}) – you don't need your own Mistral key."
 }

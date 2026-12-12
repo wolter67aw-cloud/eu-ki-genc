@@ -1537,5 +1537,6 @@
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du deinen eigenen verwenden.": "✓ Chiave di prova attiva – per la versione di prova è già presente una chiave Mistral. Non devi inserire nulla. Se vuoi, puoi usare la tua.",
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.": "✓ Chiave di prova attiva – per la versione di prova è già presente una chiave Mistral. Non devi inserire nulla. Se vuoi, qui puoi usare la tua chiave.",
 "✓ Test-Schlüssel aktiv – in der Testversion ist bereits ein Black-Forest-Labs-Schlüssel hinterlegt. Du musst nichts eintragen.": "✓ Chiave di prova attiva – nella versione di prova è già presente una chiave Black Forest Labs. Non devi inserire nulla.",
+"✓ Test-Schlüssel ist bereits hinterlegt (bis {0}) – du musst nichts eintragen.": "✓ Una chiave di prova è già configurata (fino al {0}) – non devi inserire nulla.",
 "✓ Tester-Zugang aktiv (bis {0}) – du brauchst keinen eigenen Mistral-Schlüssel.": "✓ Accesso tester attivo (fino al {0}) – non ti serve una chiave Mistral tua."
 }
