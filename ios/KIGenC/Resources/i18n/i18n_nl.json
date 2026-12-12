@@ -1510,5 +1510,6 @@
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du deinen eigenen verwenden.": "✓ Testsleutel actief – voor de testversie is al een Mistral-sleutel ingesteld. Je hoeft niets in te vullen. Optioneel kun je je eigen sleutel gebruiken.",
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.": "✓ Testsleutel actief – voor de testversie is al een Mistral-sleutel ingesteld. Je hoeft niets in te vullen. Optioneel kun je hier je eigen sleutel gebruiken.",
 "✓ Test-Schlüssel aktiv – in der Testversion ist bereits ein Black-Forest-Labs-Schlüssel hinterlegt. Du musst nichts eintragen.": "✓ Testsleutel actief – in de testversie is al een Black-Forest-Labs-sleutel ingesteld. Je hoeft niets in te vullen.",
+"✓ Test-Schlüssel ist bereits hinterlegt (bis {0}) – du musst nichts eintragen.": "✓ Er is al een testsleutel ingesteld (tot {0}) – je hoeft niets in te vullen.",
 "✓ Tester-Zugang aktiv (bis {0}) – du brauchst keinen eigenen Mistral-Schlüssel.": "✓ Testerstoegang actief (tot {0}) – je hebt geen eigen Mistral-sleutel nodig."
 }

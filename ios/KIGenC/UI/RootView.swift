@@ -181,16 +181,14 @@ struct BetaGateView<Content: View>: View {
                     .multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
             }
         } else if unlocked || !Beta.codeRequired {
-            if keyReady || Beta.storedCode == nil {
+            if keyReady || (Beta.storedCode == nil && !Beta.autoKeyAvailable) {
                 content()
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.backgroundGradient.ignoresSafeArea())
                     .task {
                         // Test-Schlüssel freischalten, damit Tester keinen eigenen Mistral-Schlüssel brauchen
-                        if let c = Beta.storedCode {
-                            _ = await Task.detached(priority: .userInitiated) { Beta.unlockSharedKey(c) }.value
-                        }
+                        _ = await Task.detached(priority: .userInitiated) { Beta.ensureSharedKey() }.value
                         AppSettings.shared.objectWillChange.send()
                         keyReady = true
                     }

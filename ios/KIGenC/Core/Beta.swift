@@ -3,6 +3,7 @@ import CryptoKit
 import CommonCrypto
 
 /// Testversion: persönliche Zugangscodes (12 gemeinsame mit Android + 11 nur iPhone), gültig bis einschließlich 31.01.2027 (verlängert am 30.11.2026, vorher 05.12.2026).
+/// Seit 12.12.2026 zusätzlich automatisch freigeschalteter Test-Schlüssel (BetaAuto, Code aus GitHub-Secret) – kein Code nötig.
 enum Beta {
     /// Testphase aktiv? (Für die spätere App-Store-Version auf `false` setzen.)
     static let isBeta = true
@@ -63,6 +64,17 @@ enum Beta {
     static var sharedKey: String?
 
     static var hasSharedKey: Bool { isBeta && !BetaHashes.keyBlobs.isEmpty }
+
+    /// Test-Schlüssel ohne Code-Eingabe verfügbar (Code kommt beim Build aus einem GitHub-Secret)?
+    static var autoKeyAvailable: Bool { isBeta && !isExpired && !BetaAuto.code.isEmpty && hasSharedKey }
+
+    /// Schaltet den Test-Schlüssel frei: mit dem gespeicherten persönlichen Code, sonst automatisch.
+    /// Ein eigener Schlüssel in den Optionen hat weiterhin Vorrang.
+    static func ensureSharedKey() -> String? {
+        if let sharedKey { return sharedKey }
+        if let c = storedCode, let k = unlockSharedKey(c) { return k }
+        return autoKeyAvailable ? unlockSharedKey(BetaAuto.code) : nil
+    }
 
     /// Gemeinsamer Black-Forest-Labs-Schlüssel der Testversion (nur im Arbeitsspeicher).
     static var sharedBflKey: String?

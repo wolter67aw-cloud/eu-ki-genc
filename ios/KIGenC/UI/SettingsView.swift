@@ -145,6 +145,9 @@ struct SettingsView: View {
                         LabeledContent(L("Verbleibend"), value: "\(Beta.daysLeft) Tage")
                         if let c = Beta.storedCode {
                             LabeledContent(L("Zugangscode"), value: c)
+                        } else if Beta.autoKeyAvailable && Beta.sharedKey != nil {
+                            Text(L("✓ Test-Schlüssel ist bereits hinterlegt (bis \(Beta.expiryText)) – du musst nichts eintragen."))
+                                .font(.callout).foregroundStyle(Theme.cyan)
                         } else {
                             // Freiwillig: schaltet den Test-Schlüssel frei (dann ist kein eigener Mistral-Schlüssel nötig)
                             HStack(spacing: 4) {

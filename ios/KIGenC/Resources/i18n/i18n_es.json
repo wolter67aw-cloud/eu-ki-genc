@@ -1541,5 +1541,6 @@
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du deinen eigenen verwenden.": "✓ Clave de prueba activa – la versión de prueba ya incluye una clave de Mistral. No tienes que introducir nada. Si quieres, puedes usar la tuya.",
 "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.": "✓ Clave de prueba activa – la versión de prueba ya incluye una clave de Mistral. No tienes que introducir nada. Si quieres, puedes usar aquí tu propia clave.",
 "✓ Test-Schlüssel aktiv – in der Testversion ist bereits ein Black-Forest-Labs-Schlüssel hinterlegt. Du musst nichts eintragen.": "✓ Clave de prueba activa – la versión de prueba ya incluye una clave de Black Forest Labs. No tienes que introducir nada.",
+"✓ Test-Schlüssel ist bereits hinterlegt (bis {0}) – du musst nichts eintragen.": "✓ Ya hay una clave de prueba configurada (hasta el {0}): no tienes que introducir nada.",
 "✓ Tester-Zugang aktiv (bis {0}) – du brauchst keinen eigenen Mistral-Schlüssel.": "✓ Acceso de prueba activo (hasta el {0}) – no necesitas una clave de Mistral propia."
 }
