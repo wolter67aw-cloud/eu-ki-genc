@@ -63,6 +63,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -714,6 +717,12 @@ fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<F
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             Text("%.2f".format(value), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(value = value, onValueChange = onChange, valueRange = range)
+        // TalkBack: Regler mit Namen und Wert vorlesen (statt nur „%“)
+        val spoken = eu.kigenc.app.i18n.I18n.tr(label)
+        val shown = "%.2f".format(value)
+        Slider(
+            value = value, onValueChange = onChange, valueRange = range,
+            modifier = Modifier.semantics { contentDescription = spoken; stateDescription = shown }
+        )
     }
 }

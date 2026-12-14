@@ -344,6 +344,7 @@ struct VideoToolView: View {
                 .buttonStyle(.bordered).tint(Theme.cyan)
                 if let videoURL {
                     VideoPlayer(player: AVPlayer(url: videoURL)).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 12))
+                        .accessibilityLabel(L("Gewähltes Video"))
                     TextField(L("Frage zum Video"), text: $question, axis: .vertical).lineLimit(2...4)
                         .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                     Toggle(L("Ton mit auswerten (Transkription)"), isOn: $withAudio)
@@ -353,7 +354,10 @@ struct VideoToolView: View {
                 if busy { Text(L(step)).font(.callout).foregroundStyle(Theme.cyan) }
                 if let error { ErrorCard(message: error) }
                 if !result.isEmpty {
-                    VStack(alignment: .leading) { MarkdownView(text: result); ResultActions(text: result, kind: "Video-Analyse") }.card()
+                    VStack(alignment: .leading) {
+                        Text(L("Ergebnis")).font(.caption.bold()).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+                        MarkdownView(text: result); ResultActions(text: result, kind: "Video-Analyse")
+                    }.card()
                 }
 
                 Divider().overlay(Theme.cyan.opacity(0.3)).padding(.vertical, 6)
@@ -361,11 +365,18 @@ struct VideoToolView: View {
                 Text(L("Diashow-Video erstellen")).font(.headline).accessibilityAddTraits(.isHeader)
                 PhotosPicker(selection: $slidePicks, maxSelectionCount: 30, matching: .images) { Label(L("Fotos wählen (\(slidePicks.count))"), systemImage: "photo.stack") }
                     .buttonStyle(.bordered).tint(Theme.cyan)
-                HStack { Text(L("Sekunden pro Bild: \(Int(slideSeconds))")); Slider(value: $slideSeconds, in: 1...8, step: 1) }
+                HStack {
+                    Text(L("Sekunden pro Bild: \(Int(slideSeconds))")).accessibilityHidden(true)
+                    // VoiceOver: Regler mit Namen und Wert statt nur „Prozent“
+                    Slider(value: $slideSeconds, in: 1...8, step: 1)
+                        .accessibilityLabel(L("Sekunden pro Bild"))
+                        .accessibilityValue(L("\(Int(slideSeconds)) Sekunden"))
+                }
                 GradientButton(title: "Video erstellen", icon: "play.rectangle", busy: busy) { Task { await makeSlideshow() } }
                     .disabled(slidePicks.isEmpty)
                 if let slideURL {
                     VideoPlayer(player: AVPlayer(url: slideURL)).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 12))
+                        .accessibilityLabel(L("Erstelltes Diashow-Video"))
                     HStack {
                         ShareLink(item: slideURL) { Label(L("Teilen"), systemImage: "square.and.arrow.up") }
                         Spacer()
@@ -402,6 +413,7 @@ struct VideoToolView: View {
             if !transcript.isEmpty { prompt += "\n\nTranskript des Tons:\n\(transcript.prefix(20_000))" }
             for try await chunk in MistralClient.shared.stream(key: settings.key, model: "mistral-small-latest",
                 messages: [ApiMessage(role: "user", text: prompt, images: frames.compactMap { $0.dataURL })]) { result += chunk }
+            if !result.isEmpty { A11y.announce("Video-Analyse fertig – Ergebnis unten") }
         } catch {
             ErrorLog.report(error, context: "Video-Analyse")
             self.error = friendly(error)
@@ -419,6 +431,7 @@ struct VideoToolView: View {
         step = "Erstelle Video …"
         do {
             slideURL = try await Slideshow.make(images: images, secondsPerImage: slideSeconds)
+            A11y.announce("Video fertig – Abspielen, Speichern und Teilen unten")
         } catch {
             self.error = friendly(error)
         }

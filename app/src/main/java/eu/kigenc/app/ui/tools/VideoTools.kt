@@ -63,6 +63,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.toggleable
+import eu.kigenc.app.i18n.I18n
+import eu.kigenc.app.ui.components.AnnounceWhenFinished
+import eu.kigenc.app.ui.components.a11yLabel
+import eu.kigenc.app.ui.components.asHeading
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -213,6 +221,9 @@ fun VideoAnalysisScreen(vm: VideoAnalysisViewModel, onBack: () -> Unit, modifier
     var question by rememberSaveable { mutableStateOf("") }
     var withAudio by rememberSaveable { mutableStateOf(true) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::load) }
+    val durationSec by vm.durationSec.collectAsStateWithLifecycle()
+    // TalkBack: Ansage, sobald die Analyse fertig ist (nicht bei Fehlern)
+    AnnounceWhenFinished(busy, message == null && output.isNotEmpty(), "Video-Analyse fertig – Ergebnis unten")
 
     ToolScaffold("Video analysieren", onBack, modifier, message, vm::clearMessage) { inner ->
         LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
@@ -227,7 +238,12 @@ fun VideoAnalysisScreen(vm: VideoAnalysisViewModel, onBack: () -> Unit, modifier
             }
             if (frames.isNotEmpty()) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // TalkBack: statt sechs stummer Bilder eine kurze Zusammenfassung
+                    val framesSummary = I18n.tr("${frames.size} Standbilder aus dem Video, Dauer etwa $durationSec Sekunden")
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = framesSummary }
+                    ) {
                         items(frames) { f ->
                             Image(
                                 f.asImageBitmap(), null, contentScale = ContentScale.Crop,
@@ -244,8 +260,13 @@ fun VideoAnalysisScreen(vm: VideoAnalysisViewModel, onBack: () -> Unit, modifier
                     )
                 }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = withAudio, onCheckedChange = { withAudio = it })
+                    // ganze Zeile antippbar; TalkBack liest Text und Häkchen-Status zusammen
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().toggleable(value = withAudio, role = Role.Checkbox) { withAudio = it }
+                    ) {
+                        Checkbox(checked = withAudio, onCheckedChange = null)
+                        Spacer(Modifier.size(12.dp))
                         Text("Ton mit auswerten (Transkription)")
                     }
                 }
@@ -253,10 +274,13 @@ fun VideoAnalysisScreen(vm: VideoAnalysisViewModel, onBack: () -> Unit, modifier
                     Button(onClick = { vm.analyze(question, withAudio) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (busy) "Analysiere …" else "Video analysieren")
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().a11yLabel("Video wird analysiert …"))
                 }
             }
-            if (output.isNotEmpty() || busy) item { ResultCard(output, busy, "video") }
+            if (output.isNotEmpty() || busy) item {
+                Text("Ergebnis", style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
+                ResultCard(output, busy, "video")
+            }
             transcript?.takeIf { it.isNotBlank() }?.let { t ->
                 item { ResultCard("**Transkript:**\n\n$t", false, "video-transcript") }
             }
@@ -579,6 +603,9 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
         }
     }
 
+    // TalkBack: Ansage, sobald das Diashow-Video fertig ist
+    AnnounceWhenFinished(progress != null, message == null && result != null, "Video fertig – Abspielen, Speichern und Teilen unten")
+
     ToolScaffold("Video erstellen", onBack, modifier, message, vm::clearMessage) { inner ->
         LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
             item {
@@ -605,7 +632,11 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
             }
             if (images.isNotEmpty()) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val photosSummary = I18n.tr("Vorschau: ${images.size} Fotos in dieser Reihenfolge")
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = photosSummary }
+                    ) {
                         items(images) { uri ->
                             val thumb = remember(uri) {
                                 runCatching {
@@ -622,8 +653,12 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
                 }
                 item { LabeledSlider("Sekunden pro Foto", seconds, 1f..6f) { seconds = it } }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = crossfade, onCheckedChange = { crossfade = it })
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().toggleable(value = crossfade, role = Role.Checkbox) { crossfade = it }
+                    ) {
+                        Checkbox(checked = crossfade, onCheckedChange = null)
+                        Spacer(Modifier.size(12.dp))
                         Text("Weiche Übergänge zwischen den Fotos")
                     }
                 }
@@ -634,7 +669,10 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
                             Text(if (musicName == null) "Hintergrundmusik wählen" else "Musik ändern")
                         }
                         if (musicName != null) {
-                            Text(musicName ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(
+                                musicName ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                modifier = Modifier.weight(1f).a11yLabel("Musik: ${musicName ?: ""}")
+                            )
                             IconButton(onClick = { vm.setMusic(null) }) { Icon(Icons.Filled.Close, "Musik entfernen") }
                         }
                     }
@@ -650,12 +688,12 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
                     Button(onClick = { vm.create(seconds, title, crossfade) }, enabled = progress == null, modifier = Modifier.fillMaxWidth()) {
                         Text(if (progress != null) "Erstelle Video … ${((progress ?: 0f) * 100).toInt()} %" else "Video erstellen")
                     }
-                    progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
+                    progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().a11yLabel("Video wird erstellt …")) }
                 }
             }
             result?.let { file ->
                 item {
-                    Text("Video bereit: ${file.name} (${file.length() / 1024} KB)", style = MaterialTheme.typography.titleMedium)
+                    Text("Video bereit: ${file.name} (${file.length() / 1024} KB)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

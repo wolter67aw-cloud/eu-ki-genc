@@ -143,6 +143,8 @@ struct GradientButton: View {
         }
         .disabled(busy)
         .opacity(busy ? 0.75 : 1)
+        // VoiceOver: während der Arbeit „läuft“ ansagen statt nur „gedimmt“
+        .accessibilityValue(busy ? L("läuft …") : "")
     }
 }
 
