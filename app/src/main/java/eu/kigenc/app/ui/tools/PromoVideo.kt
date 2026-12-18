@@ -81,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kigenc.app.ui.components.ReportAiButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1744,6 +1745,8 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                                 }
                                 OutlinedButton(onClick = vm::saveToGallery) { Text("Speichern") }
                                 OutlinedButton(onClick = { context.shareFile(file, "video/mp4", "Werbevideo teilen") }) { Text("Teilen") }
+                                // Google-Play-Pflicht: KI-Texte und KI-Bilder im Video direkt in der App melden
+                                ReportAiButton("Werbevideo. Slogan: $slogan\nBeschreibung: $description", "Werbevideo")
                             }
                         }
                     }

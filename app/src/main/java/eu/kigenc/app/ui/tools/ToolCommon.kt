@@ -205,6 +205,7 @@ fun ResultCard(text: String, busy: Boolean, speakId: String, modifier: Modifier 
             if (!busy && text.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
                     IconButton(onClick = { copy(text) }) { Icon(Icons.Outlined.ContentCopy, "Kopieren", Modifier.size(20.dp)) }
+                    IconButton(onClick = { reporting = true }) { Icon(Icons.Outlined.Flag, "Inhalt melden", Modifier.size(20.dp)) }
                     IconButton(onClick = { if (speaking == speakId) tts.stop() else tts.speak(speakId, text) }) {
                         Icon(
                             if (speaking == speakId) Icons.Outlined.StopCircle else Icons.Outlined.RecordVoiceOver,
@@ -214,7 +215,6 @@ fun ResultCard(text: String, busy: Boolean, speakId: String, modifier: Modifier 
                     IconButton(onClick = { context.shareText(text) }) { Icon(Icons.Outlined.Share, "Teilen", Modifier.size(20.dp)) }
                     eu.kigenc.app.ui.components.LivePreviewButton(text)
                     eu.kigenc.app.ui.components.ExportButton(text)
-                    IconButton(onClick = { reporting = true }) { Icon(Icons.Outlined.Flag, "Inhalt melden", Modifier.size(20.dp)) }
                 }
             }
         }

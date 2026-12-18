@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kigenc.app.ui.components.ReportAiButton
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -549,6 +550,8 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                                 }) { Text("KI-Bild speichern") }
                                 OutlinedButton(onClick = { context.shareImage(aiFile) }) { Text("Teilen") }
                             }
+                            // Google-Play-Pflicht: KI-Inhalte direkt in der App melden
+                            ReportAiButton("KI-Bearbeitung im Foto-Editor. Wunsch: ${instruction.ifBlank { "(keiner)" }}", "KI-Bild")
                         } else {
                             val bitmap = remember(path, version) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
                             if (bitmap != null) {
@@ -699,6 +702,10 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                             Image(
                                 bmp, "KI-Ergebnis", contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            )
+                            ReportAiButton(
+                                "KI-Bearbeitung im Foto-Editor. Wunsch: ${instruction.ifBlank { "(keiner)" }}", "KI-Bild",
+                                modifier = Modifier.padding(top = 8.dp)
                             )
                         } else {
                             Text("Bilddatei konnte nicht geöffnet werden (${file.length() / 1024} KB).", color = MaterialTheme.colorScheme.error)

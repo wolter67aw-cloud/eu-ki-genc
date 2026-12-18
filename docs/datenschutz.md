@@ -58,8 +58,14 @@ deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.
 
 ## 6. Meldungen von KI-Inhalten
 
-Über „Melden“ kannst du problematische KI-Inhalte an den Anbieter senden. Übertragen werden der gewählte
-Grund, optionale Details und – nur wenn du zustimmst – ein Ausschnitt des Inhalts.
+Über „Melden“ kannst du problematische KI-Inhalte an den Anbieter senden, direkt aus der App. Übertragen
+werden der gewählte Grund, optionale Details, die Art des Inhalts, die App-Version und – nur wenn du zustimmst –
+ein Ausschnitt des Inhalts (bei Bildern nur die Beschreibung bzw. der Wunsch, nicht das Bild). Keine Namen,
+Konten oder Geräte-Kennungen. Die Meldung wird über ein Google-Formular des Anbieters übermittelt
+(Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland) und dort gespeichert, bis sie bearbeitet
+ist. Rechtsgrundlage: berechtigtes Interesse an sicheren Inhalten
+(Art. 6 Abs. 1 lit. f DSGVO). Kann die Meldung nicht gesendet werden, kannst du sie stattdessen per E-Mail
+schicken.
 
 ## 7. Deine Rechte
 

@@ -793,6 +793,12 @@ private fun MessageItem(
                         IconButton(onClick = { onCopy(message.text) }) {
                             Icon(Icons.Outlined.ContentCopy, "Kopieren", Modifier.size(18.dp))
                         }
+                        // Melden weit vorne, damit es ohne Verschieben sichtbar ist (Google-Play-Pflicht)
+                        if (onReport != null) {
+                            IconButton(onClick = onReport) {
+                                Icon(Icons.Outlined.Flag, "Inhalt melden", Modifier.size(18.dp))
+                            }
+                        }
                         IconButton(onClick = onSpeak) {
                             Icon(
                                 if (speaking) Icons.Outlined.StopCircle else Icons.Outlined.RecordVoiceOver,
@@ -808,11 +814,6 @@ private fun MessageItem(
                         if (onRegenerate != null) {
                             IconButton(onClick = onRegenerate) {
                                 Icon(Icons.Outlined.Refresh, "Antwort neu erzeugen", Modifier.size(18.dp))
-                            }
-                        }
-                        if (onReport != null) {
-                            IconButton(onClick = onReport) {
-                                Icon(Icons.Outlined.Flag, "Inhalt melden", Modifier.size(18.dp))
                             }
                         }
                     }

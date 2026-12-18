@@ -15,6 +15,8 @@ val updateRepo = providers.environmentVariable("GITHUB_REPOSITORY").orNull
 val keystoreFile = providers.environmentVariable("KEYSTORE_FILE").orNull
 // Optionale E-Mail für Meldungen von KI-Inhalten (Play-Store-Pflicht). In gradle.properties: reportEmail=…
 val reportEmail = providers.gradleProperty("reportEmail").orNull ?: ""
+// Vorausgefüllter Google-Formular-Link für Meldungen direkt aus der App (Felder: Grund, Details, Art, Version, Ausschnitt)
+val reportForm = providers.gradleProperty("reportForm").orNull ?: ""
 // Testversion: Ablaufdatum und Prüfsummen der Zugangscodes
 val betaExpiresMillis = LocalDate.parse(providers.gradleProperty("betaExpires").orNull ?: "2026-12-05")
     .atTime(23, 59, 59).atZone(ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli()
@@ -41,6 +43,7 @@ android {
         versionName = ciVersionName
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
         buildConfigField("String", "REPORT_EMAIL", "\"$reportEmail\"")
+        buildConfigField("String", "REPORT_FORM", "\"$reportForm\"")
     }
 
     // Zwei Varianten: „github“ (mit Selbst-Update) und „play“ (Updates über Google Play, ohne Installationsrecht)
