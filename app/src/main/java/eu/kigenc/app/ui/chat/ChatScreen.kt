@@ -130,7 +130,6 @@ import eu.kigenc.app.app
 import eu.kigenc.app.data.ChatMessage
 import eu.kigenc.app.data.ChatMode
 import eu.kigenc.app.data.Role
-import eu.kigenc.app.ui.components.EuFlag
 import eu.kigenc.app.ui.components.MarkdownText
 import eu.kigenc.app.ui.components.ReportDialog
 import eu.kigenc.app.ui.components.rememberCopyToClipboard
@@ -260,8 +259,6 @@ fun ChatScreen(
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            EuFlag(Modifier.height(14.dp))
-                            Spacer(Modifier.size(8.dp))
                             Text(
                                 if (isCode) "Code-Assistent" else "KI-GenC",
                                 style = MaterialTheme.typography.titleMedium,
