@@ -1,3 +1,5 @@
+import java.security.SecureRandom
+import java.util.Base64
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -38,10 +40,10 @@ val rotatedKeyBlob: String = run {
     if (key.isEmpty() || !Regex("^KIG-[A-Z0-9]{4}-[A-Z0-9]{4}$").matches(playAutoCode)) "" else {
         val spec = javax.crypto.spec.PBEKeySpec(playAutoCode.toCharArray(), "kigenc-beta-key-v1".toByteArray(), 120_000, 256)
         val aesKey = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
         val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(aesKey, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
-        java.util.Base64.getEncoder().encodeToString(iv + cipher.doFinal(key.toByteArray()))
+        Base64.getEncoder().encodeToString(iv + cipher.doFinal(key.toByteArray()))
     }
 }
 
