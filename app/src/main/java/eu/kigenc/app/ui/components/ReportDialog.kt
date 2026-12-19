@@ -53,8 +53,8 @@ private val REASONS = listOf(
 /**
  * Sendet Meldungen direkt aus der App an ein Google-Formular des Anbieters – ohne die App zu verlassen
  * (Google-Play-Richtlinie für KI-generierte Inhalte). Konfiguriert über den vorausgefüllten Formular-Link
- * (gradle.properties: reportForm=…); die Felder müssen in dieser Reihenfolge stehen:
- * Grund, Details, Art, Version, Ausschnitt.
+ * (gradle.properties: reportForm=…). Mit 5 Feldern gehen Grund, Details, Art, Version, Ausschnitt einzeln
+ * in diese Felder (in dieser Reihenfolge); mit weniger Feldern kommt die ganze Meldung als Text ins erste Feld.
  */
 internal object ReportSender {
     /** Absende-Adresse und Feld-Namen (entry.…) aus dem vorausgefüllten Link, oder null. */
@@ -66,17 +66,18 @@ internal object ReportSender {
             .map { it.substringBefore('=') }
             .filter { it.startsWith("entry.") }
             .distinct()
-        if (entries.size < 5) return null
+        if (entries.isEmpty()) return null
         return base.removeSuffix("/viewform") + "/formResponse" to entries
     }
 
     val available: Boolean get() = formTarget() != null
 
     /** true = angekommen. Läuft im Hintergrund (IO). */
-    suspend fun send(values: List<String>): Boolean = withContext(Dispatchers.IO) {
+    suspend fun send(values: List<String>, fullText: String): Boolean = withContext(Dispatchers.IO) {
         val (action, entries) = formTarget() ?: return@withContext false
         runCatching {
-            val body = entries.zip(values).joinToString("&") { (k, v) ->
+            val pairs = if (entries.size >= values.size) entries.zip(values) else listOf(entries.first() to fullText)
+            val body = pairs.joinToString("&") { (k, v) ->
                 URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8")
             }
             val conn = (URL(action).openConnection() as HttpURLConnection).apply {
@@ -218,7 +219,7 @@ fun ReportDialog(contentExcerpt: String, kind: String, onDismiss: () -> Unit) {
                     state = 1
                     scope.launch {
                         val excerpt = if (includeExcerpt) contentExcerpt.take(1500) else ""
-                        val ok = ReportSender.send(listOf(reason, comment, kind, BuildConfig.VERSION_NAME, excerpt))
+                        val ok = ReportSender.send(listOf(reason, comment, kind, BuildConfig.VERSION_NAME, excerpt), body())
                         state = if (ok) 2 else 3
                     }
                 } else sendExternally()
