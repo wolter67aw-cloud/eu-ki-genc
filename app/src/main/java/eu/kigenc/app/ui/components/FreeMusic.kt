@@ -113,20 +113,31 @@ object FreeMusic {
 
     suspend fun search(query: String): List<FreeTrack> = withContext(Dispatchers.IO) {
         val q = query.trim().ifBlank { "background" }
-        val url = API + "?q=" + URLEncoder.encode(q, "UTF-8") +
-            "&license=cc0,by,pdm&category=music&page_size=30&mature=false"
+        // Ohne Anmeldung erlaubt Openverse höchstens 20 Treffer je Anfrage (mehr → Fehler 401)
+        val base = API + "?q=" + URLEncoder.encode(q, "UTF-8") + "&license=cc0,by,pdm&page_size=20"
+        try {
+            request(base + "&category=music")
+        } catch (e: OpenverseAuth) {
+            request(base) // Ausweich ohne Filter, der eine Anmeldung verlangen könnte
+        }
+    }
+
+    private class OpenverseAuth : IOException("Musik-Suche nicht erreichbar (401).")
+
+    private fun request(url: String): List<FreeTrack> {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 20_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "KI-GenC/1.0 (Android; Musik fuer Werbevideos)")
         }
-        try {
+        return try {
             val code = conn.responseCode
+            if (code == 401) throw OpenverseAuth()
             if (code == 429) throw IOException("Die Musik-Suche ist gerade ausgelastet. Bitte in einer Minute erneut versuchen.")
             if (code !in 200..299) throw IOException("Musik-Suche nicht erreichbar ($code).")
             val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val arr = o.optJSONArray("results") ?: return@withContext emptyList()
+            val arr = o.optJSONArray("results") ?: return emptyList()
             (0 until arr.length()).mapNotNull { i ->
                 val r = arr.optJSONObject(i) ?: return@mapNotNull null
                 val fileUrl = r.optString("url")

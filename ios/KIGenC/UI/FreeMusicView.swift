@@ -48,10 +48,20 @@ enum FreeMusic {
 
     static func search(_ query: String) async throws -> [FreeTrack] {
         let q = query.trimmingCharacters(in: .whitespaces).isEmpty ? "background" : query
+        // Ohne Anmeldung erlaubt Openverse höchstens 20 Treffer je Anfrage (mehr → Fehler 401)
+        do {
+            return try await request(q, music: true)
+        } catch let e as APIError where e.code == 401 {
+            return try await request(q, music: false) // Ausweich ohne Filter, der eine Anmeldung verlangen könnte
+        }
+    }
+
+    private static func request(_ q: String, music: Bool) async throws -> [FreeTrack] {
         var c = URLComponents(string: "https://api.openverse.org/v1/audio/")!
-        c.queryItems = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "license", value: "cc0,by,pdm"),
-                        URLQueryItem(name: "category", value: "music"), URLQueryItem(name: "page_size", value: "30"),
-                        URLQueryItem(name: "mature", value: "false")]
+        var items = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "license", value: "cc0,by,pdm"),
+                     URLQueryItem(name: "page_size", value: "20")]
+        if music { items.append(URLQueryItem(name: "category", value: "music")) }
+        c.queryItems = items
         var r = URLRequest(url: c.url!)
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         r.setValue("KI-GenC/1.0 (iOS; Musik fuer Werbevideos)", forHTTPHeaderField: "User-Agent")
