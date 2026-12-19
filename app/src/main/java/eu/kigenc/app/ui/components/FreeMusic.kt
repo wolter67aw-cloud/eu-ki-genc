@@ -138,15 +138,19 @@ object FreeMusic {
             if (code !in 200..299) throw IOException("Musik-Suche nicht erreichbar ($code).")
             val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val arr = o.optJSONArray("results") ?: return emptyList()
-            (0 until arr.length()).mapNotNull { i ->
+            val skipped = mutableMapOf<String, Int>()
+            fun skip(why: String): FreeTrack? { skipped[why] = (skipped[why] ?: 0) + 1; return null }
+            val list = (0 until arr.length()).mapNotNull { i ->
                 val r = arr.optJSONObject(i) ?: return@mapNotNull null
-                val fileUrl = r.optString("url")
-                val type = r.optString("filetype").lowercase().ifBlank { fileUrl.substringAfterLast('.', "").lowercase() }
+                var fileUrl = r.optString("url")
+                if (fileUrl.startsWith("http://")) fileUrl = "https://" + fileUrl.removePrefix("http://")
+                if (!fileUrl.startsWith("https://")) return@mapNotNull skip("url")
+                val type = normType(r.optString("filetype").ifBlank { fileUrl.substringBefore('?').substringAfterLast('.', "") })
                 val lic = r.optString("license").lowercase()
-                if (!fileUrl.startsWith("https://") || lic !in setOf("cc0", "pdm", "by")) return@mapNotNull null
-                if (type.isNotBlank() && type !in setOf("mp3", "ogg", "wav", "m4a", "aac", "flac")) return@mapNotNull null
+                if (lic !in setOf("cc0", "pdm", "by")) return@mapNotNull skip("lizenz $lic")
+                if (type in setOf("mid", "midi")) return@mapNotNull skip("typ $type")
                 val dur = r.optLong("duration", 0L)
-                if (dur in 1 until 15_000) return@mapNotNull null // zu kurz für Hintergrundmusik
+                if (dur in 1 until 15_000) return@mapNotNull skip("kurz") // zu kurz für Hintergrundmusik
                 FreeTrack(
                     id = r.optString("id"), title = r.optString("title").ifBlank { "Ohne Titel" },
                     creator = r.optString("creator").ifBlank { "unbekannt" }, url = fileUrl, durationMs = dur,
@@ -155,8 +159,22 @@ object FreeMusic {
                     filetype = type,
                 )
             }
+            // Für die Fehlersuche: was kam an, was wurde aussortiert (Optionen → Fehlerprotokoll)
+            if (list.isEmpty()) ErrorLog.log("Freie Musik", message = "${arr.length()} Treffer, 0 passend; aussortiert: $skipped")
+            list
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /** Dateityp vereinheitlichen (Jamendo meldet z. B. „mp32“). */
+    private fun normType(raw: String): String {
+        val t = raw.lowercase().trim()
+        return when {
+            t.startsWith("mp3") || t == "mpeg" || t == "mpga" -> "mp3"
+            t == "oga" || t == "opus" -> "ogg"
+            t.isBlank() || t.length > 5 || t.contains('/') -> "mp3"
+            else -> t
         }
     }
 

@@ -72,16 +72,18 @@ enum FreeMusic {
         guard (200...299).contains(status) else { throw APIError(code: status, message: "Musik-Suche nicht erreichbar (\(status)).") }
         let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let results = obj?["results"] as? [[String: Any]] ?? []
-        return results.compactMap { r in
-            guard let s = r["url"] as? String, s.hasPrefix("https://"), let u = URL(string: s) else { return nil }
+        var skipped: [String: Int] = [:]
+        let list: [FreeTrack] = results.compactMap { r in
+            guard var s = r["url"] as? String else { skipped["url", default: 0] += 1; return nil }
+            if s.hasPrefix("http://") { s = "https://" + s.dropFirst(7) }
+            guard s.hasPrefix("https://"), let u = URL(string: s) else { skipped["url", default: 0] += 1; return nil }
             let lic = (r["license"] as? String ?? "").lowercased()
-            guard ["cc0", "pdm", "by"].contains(lic) else { return nil }
-            var type = (r["filetype"] as? String ?? "").lowercased()
-            if type.isEmpty { type = u.pathExtension.lowercased() }
-            // iOS spielt kein Ogg ab
-            if !type.isEmpty && !["mp3", "wav", "m4a", "aac", "flac"].contains(type) { return nil }
-            let dur = r["duration"] as? Int ?? 0
-            if dur > 0 && dur < 15_000 { return nil }
+            guard ["cc0", "pdm", "by"].contains(lic) else { skipped["lizenz \(lic)", default: 0] += 1; return nil }
+            let type = normType((r["filetype"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? u.pathExtension)
+            // iOS spielt kein Ogg/Opus und kein MIDI ab
+            if ["ogg", "webm", "mid", "midi"].contains(type) { skipped["typ \(type)", default: 0] += 1; return nil }
+            let dur = (r["duration"] as? NSNumber)?.intValue ?? 0
+            if dur > 0 && dur < 15_000 { skipped["kurz", default: 0] += 1; return nil }
             return FreeTrack(id: r["id"] as? String ?? UUID().uuidString,
                              title: (r["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Ohne Titel",
                              creator: (r["creator"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "unbekannt",
@@ -89,6 +91,20 @@ enum FreeMusic {
                              landingURL: r["foreign_landing_url"] as? String ?? "",
                              provider: (r["source"] as? String) ?? (r["provider"] as? String) ?? "", filetype: type)
         }
+        // Für die Fehlersuche: was kam an, was wurde aussortiert (Optionen → Fehlerprotokoll)
+        if list.isEmpty {
+            ErrorLog.report(APIError(code: 0, message: "\(results.count) Treffer, 0 passend; aussortiert: \(skipped)"), context: "Freie Musik")
+        }
+        return list
+    }
+
+    /// Dateityp vereinheitlichen (Jamendo meldet z. B. „mp32“).
+    private static func normType(_ raw: String) -> String {
+        let t = raw.lowercased().trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("mp3") || t == "mpeg" || t == "mpga" { return "mp3" }
+        if t == "oga" || t == "opus" { return "ogg" }
+        if t.isEmpty || t.count > 5 || t.contains("/") { return "mp3" }
+        return t
     }
 
     /// Lädt das Stück in den temporären Ordner (für das Video).
