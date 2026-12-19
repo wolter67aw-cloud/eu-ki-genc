@@ -53,11 +53,21 @@ jobs:
         env:
           # Gleicher Code wie in der Google-Play-Version; nur als Secret, nie im Repository
           PLAY_AUTO_CODE: ${{ secrets.PLAY_AUTO_CODE }}
+          # Neuer Mistral-Test-Schlüssel: wird hier verschlüsselt eingebaut (nie im Repository)
+          MISTRAL_TEST_KEY: ${{ secrets.MISTRAL_TEST_KEY }}
         run: |
           if [[ "$PLAY_AUTO_CODE" =~ ^KIG-[A-Z0-9]{4}-[A-Z0-9]{4}$ ]]; then
             sed -i '' "s/static let code = \"\"/static let code = \"$PLAY_AUTO_CODE\"/" KIGenC/Core/BetaAuto.swift
             grep -q 'static let code = ""' KIGenC/Core/BetaAuto.swift && { echo "::error::Code konnte nicht eingesetzt werden"; exit 1; }
             echo "Automatische Freischaltung aktiv."
+            if [ -n "$MISTRAL_TEST_KEY" ]; then
+              BLOB=$(swift ../scripts/ios_key_blob.swift)
+              [ -n "$BLOB" ] || { echo "::error::Neuer Test-Schlüssel konnte nicht verschlüsselt werden"; exit 1; }
+              echo "::add-mask::$BLOB"
+              sed -i '' "s|static let keyBlob = \"\"|static let keyBlob = \"$BLOB\"|" KIGenC/Core/BetaAuto.swift
+              grep -q 'static let keyBlob = ""' KIGenC/Core/BetaAuto.swift && { echo "::error::Neuer Test-Schlüssel konnte nicht eingesetzt werden"; exit 1; }
+              echo "Neuer Test-Schlüssel eingesetzt."
+            fi
           else
             echo "::notice::Secret PLAY_AUTO_CODE fehlt oder hat ein unerwartetes Format – Tester brauchen einen Code oder eigenen Schlüssel."
           fi

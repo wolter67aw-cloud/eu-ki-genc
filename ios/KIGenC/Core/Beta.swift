@@ -89,6 +89,12 @@ enum Beta {
         }
         if let sharedKey { return sharedKey }
         guard hasSharedKey else { return nil }
+        // Neuer Test-Schlüssel (beim Build verschlüsselt eingesetzt) hat Vorrang vor den älteren Blobs
+        if !BetaAuto.keyBlob.isEmpty, !BetaAuto.code.isEmpty,
+           let k = decrypt(BetaAuto.code, salt: "kigenc-beta-key-v1", blobs: BetaAuto.keyBlob) {
+            sharedKey = k
+            return k
+        }
         sharedKey = decrypt(code, salt: "kigenc-beta-key-v1", blobs: BetaHashes.keyBlobs)
         return sharedKey
     }

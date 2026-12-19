@@ -134,7 +134,10 @@ object Beta {
         }
         if (!hasSharedKey) return@withContext null
         sharedKey.value?.let { return@withContext it }
-        val key = decrypt(code, "kigenc-beta-key-v1", BuildConfig.BETA_KEY_BLOBS)
+        // Neuer Test-Schlüssel (beim Build verschlüsselt eingesetzt) hat Vorrang vor den älteren Blobs
+        val rotated = if (BuildConfig.KEY_ROTATED_BLOB.isNotBlank() && BuildConfig.KEY_ROTATION_CODE.isNotBlank())
+            decrypt(BuildConfig.KEY_ROTATION_CODE, "kigenc-beta-key-v1", BuildConfig.KEY_ROTATED_BLOB) else null
+        val key = rotated ?: decrypt(code, "kigenc-beta-key-v1", BuildConfig.BETA_KEY_BLOBS)
         sharedKey.value = key
         key
     }

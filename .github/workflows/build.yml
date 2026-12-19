@@ -78,6 +78,8 @@ jobs:
           KEY_ALIAS: eukigenc
           # Play-Test: Code zum automatischen Freischalten des Test-Schlüssels (nur als Secret, nie im Repository)
           PLAY_AUTO_CODE: ${{ secrets.PLAY_AUTO_CODE }}
+          # Neuer Mistral-Test-Schlüssel: wird beim Build verschlüsselt eingebaut (nie im Repository)
+          MISTRAL_TEST_KEY: ${{ secrets.MISTRAL_TEST_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew assembleGithubRelease assembleBetaRelease bundlePlayRelease --stacktrace

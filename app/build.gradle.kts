@@ -30,6 +30,20 @@ val playCodeExpiresMillis = LocalDate.parse(providers.gradleProperty("playCodeEx
 // Play-Test: Test-Schlüssel automatisch freischalten (ohne Code-Eingabe), solange CODE_EXPIRES nicht erreicht ist.
 // Der Code steht NICHT im Repository: er kommt beim Build aus dem GitHub-Secret PLAY_AUTO_CODE.
 val playAutoCode = providers.environmentVariable("PLAY_AUTO_CODE").orNull?.trim() ?: ""
+// Schlüsselwechsel ohne Klartext im Repository: Der neue Mistral-Test-Schlüssel kommt beim Build aus dem
+// GitHub-Secret MISTRAL_TEST_KEY und wird hier mit dem Freischalt-Code verschlüsselt (PBKDF2 + AES-GCM, wie die übrigen Blobs).
+// Hat Vorrang vor den älteren Blobs in gradle.properties. Ohne Secret: leer, alles wie bisher.
+val rotatedKeyBlob: String = run {
+    val key = providers.environmentVariable("MISTRAL_TEST_KEY").orNull?.trim().orEmpty()
+    if (key.isEmpty() || !Regex("^KIG-[A-Z0-9]{4}-[A-Z0-9]{4}$").matches(playAutoCode)) "" else {
+        val spec = javax.crypto.spec.PBEKeySpec(playAutoCode.toCharArray(), "kigenc-beta-key-v1".toByteArray(), 120_000, 256)
+        val aesKey = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(aesKey, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        java.util.Base64.getEncoder().encodeToString(iv + cipher.doFinal(key.toByteArray()))
+    }
+}
 
 android {
     namespace = "eu.kigenc.app"
@@ -60,6 +74,8 @@ android {
             buildConfigField("boolean", "CODE_UNLOCK", "false")
             buildConfigField("long", "CODE_EXPIRES", "0L")
             buildConfigField("String", "PLAY_AUTO_CODE", "\"\"")
+            buildConfigField("String", "KEY_ROTATED_BLOB", "\"\"")
+            buildConfigField("String", "KEY_ROTATION_CODE", "\"\"")
         }
         create("play") {
             dimension = "store"
@@ -73,6 +89,8 @@ android {
             buildConfigField("boolean", "CODE_UNLOCK", "true")
             buildConfigField("long", "CODE_EXPIRES", "${playCodeExpiresMillis}L")
             buildConfigField("String", "PLAY_AUTO_CODE", "\"$playAutoCode\"")
+            buildConfigField("String", "KEY_ROTATED_BLOB", "\"$rotatedKeyBlob\"")
+            buildConfigField("String", "KEY_ROTATION_CODE", "\"${if (rotatedKeyBlob.isEmpty()) "" else playAutoCode}\"")
         }
         // Testversion für 12 Personen, 30 Tage gültig – eigene App neben der normalen Version
         create("beta") {
@@ -89,6 +107,8 @@ android {
             buildConfigField("boolean", "CODE_UNLOCK", "false")
             buildConfigField("long", "CODE_EXPIRES", "0L")
             buildConfigField("String", "PLAY_AUTO_CODE", "\"\"")
+            buildConfigField("String", "KEY_ROTATED_BLOB", "\"$rotatedKeyBlob\"")
+            buildConfigField("String", "KEY_ROTATION_CODE", "\"${if (rotatedKeyBlob.isEmpty()) "" else playAutoCode}\"")
         }
     }
 
