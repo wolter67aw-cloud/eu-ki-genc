@@ -530,9 +530,20 @@ class SlideshowViewModel(app: KiApp) : AiToolViewModel(app) {
     val music = MutableStateFlow<Uri?>(null)
     val musicName = MutableStateFlow<String?>(null)
 
+    /** Musik-Nachweis bei freier Musik mit Namensnennung (CC BY), sonst null. */
+    val musicCredit = MutableStateFlow<String?>(null)
+
     fun setMusic(uri: Uri?) {
         music.value = uri
         musicName.value = uri?.let { eu.kigenc.app.data.Attachments.displayName(app, it) }
+        musicCredit.value = null
+    }
+
+    /** Freie Musik aus dem Internet (Openverse) übernehmen. */
+    fun setFreeMusic(file: File, track: eu.kigenc.app.ui.components.FreeTrack) {
+        music.value = Uri.fromFile(file)
+        musicName.value = "${track.title} – ${track.creator}"
+        musicCredit.value = if (track.needsCredit) track.credit else null
     }
 
     fun create(seconds: Float, title: String, crossfade: Boolean = true) {
@@ -582,6 +593,7 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
     var title by rememberSaveable { mutableStateOf("") }
     var crossfade by rememberSaveable { mutableStateOf(true) }
     val musicName by vm.musicName.collectAsStateWithLifecycle()
+    val musicCredit by vm.musicCredit.collectAsStateWithLifecycle()
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.setMusic(uri) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
         if (uris.isNotEmpty()) vm.setImages(uris)
@@ -663,19 +675,12 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
                     }
                 }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { pickMusic.launch(arrayOf("audio/*")) }) {
-                            Icon(Icons.Outlined.MusicNote, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
-                            Text(if (musicName == null) "Hintergrundmusik wählen" else "Musik ändern")
-                        }
-                        if (musicName != null) {
-                            Text(
-                                musicName ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                                modifier = Modifier.weight(1f).a11yLabel("Musik: ${musicName ?: ""}")
-                            )
-                            IconButton(onClick = { vm.setMusic(null) }) { Icon(Icons.Filled.Close, "Musik entfernen") }
-                        }
-                    }
+                    eu.kigenc.app.ui.components.MusicPicker(
+                        musicName = musicName, credit = musicCredit, enabled = progress == null,
+                        onPickFile = { pickMusic.launch(arrayOf("audio/*")) },
+                        onFreeMusic = { f, t -> vm.setFreeMusic(f, t) },
+                        onRemove = { vm.setMusic(null) },
+                    )
                 }
                 item {
                     OutlinedTextField(
@@ -706,6 +711,7 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
                         OutlinedButton(onClick = vm::saveToGallery) { Text("Speichern") }
                         OutlinedButton(onClick = { context.shareFile(file, "video/mp4", "Video teilen") }) { Text("Teilen") }
                     }
+                    musicCredit?.let { eu.kigenc.app.ui.components.MusicCredit(it) }
                 }
             }
         }

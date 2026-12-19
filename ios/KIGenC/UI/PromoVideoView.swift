@@ -685,6 +685,9 @@ struct PromoVideoView: View {
     @State private var photoSeconds = 2.5
     @State private var clipSeconds = 4.0
     @State private var musicURL: URL?
+    @State private var musicTitle: String?
+    @State private var musicCredit: String?
+    @State private var showFreeMusic = false
     @State private var showFiles = false
     @State private var showMusic = false
     @State private var loading = false
@@ -828,14 +831,21 @@ struct PromoVideoView: View {
                 }
                 HStack {
                     Button { session.externalPickerActive = true; showMusic = true } label: {
-                        Label(musicURL == nil ? "Hintergrundmusik wählen" : "Musik ändern", systemImage: "music.note")
+                        Label(L(musicURL == nil ? "Eigene Musik" : "Andere Datei"), systemImage: "music.note")
                     }
                     .buttonStyle(.bordered).tint(Theme.cyan)
-                    if let musicURL {
-                        Text(L(musicURL.lastPathComponent)).font(.caption).lineLimit(1)
-                        Button { self.musicURL = nil } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel("Musik entfernen")
+                    Button { showFreeMusic = true } label: { Label(L("Freie Musik"), systemImage: "music.note.list") }
+                        .buttonStyle(.borderedProminent).tint(Theme.cyan)
+                }
+                if let musicURL {
+                    HStack {
+                        Text(L("Musik: \(musicTitle ?? musicURL.lastPathComponent)")).font(.caption).lineLimit(1)
+                        Spacer()
+                        Button { self.musicURL = nil; musicTitle = nil; musicCredit = nil } label: { Image(systemName: "xmark.circle.fill") }
+                            .accessibilityLabel(L("Musik entfernen"))
                     }
                 }
+                if let musicCredit { MusicCreditView(credit: musicCredit) }
 
                 let total = PromoRenderer.total(scenes: scenes, photo: photoSeconds, clip: clipSeconds, endCard: endCard != nil)
                 if let p = platform, !scenes.isEmpty, total > Double(p.maxSec) {
@@ -872,6 +882,7 @@ struct PromoVideoView: View {
                             info = "In Fotos gesichert."
                         } label: { Label(L("In Fotos sichern"), systemImage: "square.and.arrow.down") }
                     }
+                    if let musicCredit { MusicCreditView(credit: musicCredit) }
                 }
             }
             .padding()
@@ -892,9 +903,16 @@ struct PromoVideoView: View {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
-                if (try? FileManager.default.copyItem(at: url, to: local)) != nil { musicURL = local }
+                if (try? FileManager.default.copyItem(at: url, to: local)) != nil { musicURL = local; musicTitle = nil; musicCredit = nil }
             }
         })
+        .sheet(isPresented: $showFreeMusic) {
+            FreeMusicView { url, track in
+                musicURL = url
+                musicTitle = "\(track.title) – \(track.creator)"
+                musicCredit = track.needsCredit ? track.credit : nil
+            }
+        }
     }
 
     /// Schnellstart: Video aus einer Idee (KI plant, malt Bilder und erstellt das Video).

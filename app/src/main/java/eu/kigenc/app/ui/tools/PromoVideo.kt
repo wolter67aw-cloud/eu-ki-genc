@@ -1116,9 +1116,20 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
         scenes.value = scenes.value.map { if (it.id == id) it.copy(caption = text.take(120)) else it }
     }
 
+    /** Musik-Nachweis bei freier Musik mit Namensnennung (CC BY), sonst null. */
+    val musicCredit = MutableStateFlow<String?>(null)
+
     fun setMusic(uri: Uri?) {
         music.value = uri
         musicName.value = uri?.let { Attachments.displayName(app, it) }
+        musicCredit.value = null
+    }
+
+    /** Freie Musik aus dem Internet (Openverse) übernehmen. */
+    fun setFreeMusic(file: java.io.File, track: eu.kigenc.app.ui.components.FreeTrack) {
+        music.value = Uri.fromFile(file)
+        musicName.value = "${track.title} – ${track.creator}"
+        musicCredit.value = if (track.needsCredit) track.credit else null
     }
 
     fun spec(): PromoSpec = PromoSpec(
@@ -1413,6 +1424,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
     val photoSeconds by vm.photoSeconds.collectAsStateWithLifecycle()
     val clipSeconds by vm.clipSeconds.collectAsStateWithLifecycle()
     val musicName by vm.musicName.collectAsStateWithLifecycle()
+    val musicCredit by vm.musicCredit.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val writing by vm.writing.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
@@ -1668,16 +1680,12 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 }
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickMusic.launch(arrayOf("audio/*")) }, enabled = !busy) {
-                        Icon(Icons.Outlined.MusicNote, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
-                        Text(if (musicName == null) "Hintergrundmusik wählen" else "Musik ändern")
-                    }
-                    if (musicName != null) {
-                        Text(musicName ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { vm.setMusic(null) }) { Icon(Icons.Filled.Close, "Musik entfernen") }
-                    }
-                }
+                eu.kigenc.app.ui.components.MusicPicker(
+                    musicName = musicName, credit = musicCredit, enabled = !busy,
+                    onPickFile = { pickMusic.launch(arrayOf("audio/*")) },
+                    onFreeMusic = { f, t -> vm.setFreeMusic(f, t) },
+                    onRemove = { vm.setMusic(null) },
+                )
             }
 
             item {
@@ -1748,6 +1756,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                                 // Google-Play-Pflicht: KI-Texte und KI-Bilder im Video direkt in der App melden
                                 ReportAiButton("Werbevideo. Slogan: $slogan\nBeschreibung: $description", "Werbevideo")
                             }
+                            musicCredit?.let { eu.kigenc.app.ui.components.MusicCredit(it) }
                         }
                     }
                 }
