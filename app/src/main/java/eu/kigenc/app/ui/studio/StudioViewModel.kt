@@ -309,13 +309,12 @@ class StudioViewModel(private val app: KiApp) : ViewModel() {
                 val photos = refs.filter { it.kind == AttachmentKind.PHOTO && it.images.isNotEmpty() }
                 if (photos.isNotEmpty() && ImageGenerator.canEditFaithfully(s)) {
                     // Echte Fotos gesichtstreu bearbeiten statt neu malen (bis zu 4 Bilder als Referenz).
-                    _state.update { it.copy(imageStatus = "Deine Fotos werden gesichtstreu bearbeitet (FLUX Kontext) …") }
+                    _state.update { it.copy(imageStatus = "Deine Fotos werden gesichtstreu bearbeitet (FLUX) …") }
                     val first = photos.first()
                     val extra = (photos.drop(1).map { it.images.first() } +
                         refs.filter { it.kind == AttachmentKind.VIDEO }.mapNotNull { v -> v.images.getOrNull(v.images.size / 2) })
-                        .take(3).map { it.substringAfter("base64,") }
-                    val wish = if (extra.isEmpty()) prompt else
-                        "$prompt (Bild 1 ist das Hauptfoto; die weiteren Bilder sind zusätzliche Vorlagen für Personen, Stil oder Inhalt)"
+                        .take(7).map { it.substringAfter("base64,") }
+                    val wish = prompt
                     val file = ImageGenerator.editFaithfully(
                         app, s, first.images.first().substringAfter("base64,"),
                         first.thumbnail?.width ?: 1, first.thumbnail?.height ?: 1, wish, extra

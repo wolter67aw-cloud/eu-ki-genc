@@ -441,11 +441,11 @@ class ChatViewModel(private val app: KiApp, val mode: ChatMode) : ViewModel() {
         }.onFailure { if (it is CancellationException) throw it }
         val (aw, ah) = aspect.split(':').mapNotNull { it.trim().toIntOrNull() }.takeIf { it.size == 2 }?.let { it[0] to it[1] } ?: (1 to 1)
         val files: List<java.io.File> = if (faithful) {
-            progress("_Dein Foto wird gesichtstreu bearbeitet (FLUX Kontext) …_")
+            progress("_Dein Foto wird gesichtstreu bearbeitet (FLUX) …_")
             val first = images.first()
             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeFile(first, bounds)
-            val extra = images.drop(1).take(3).mapNotNull { ImageUtils.toDataUrl(it)?.substringAfter("base64,") }
+            val extra = images.drop(1).take(7).mapNotNull { ImageUtils.toDataUrl(it)?.substringAfter("base64,") }
             listOf(
                 gen.editFaithfully(
                     app, settings, ImageUtils.toDataUrl(first)?.substringAfter("base64,") ?: error("Foto nicht lesbar"),

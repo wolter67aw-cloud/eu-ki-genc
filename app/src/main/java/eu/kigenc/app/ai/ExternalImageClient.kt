@@ -1,5 +1,6 @@
 package eu.kigenc.app.ai
 
+import eu.kigenc.app.data.ErrorLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -56,13 +57,31 @@ object ExternalImageClient {
     suspend fun blackForestLabs(apiKey: String, prompt: String, width: Int = 1024, height: Int = 1024): ByteArray =
         bflJob(apiKey, "flux-2-pro", JSONObject().put("prompt", prompt).put("width", width).put("height", height))
 
+    /** Welches Modell die letzte Bearbeitung ausgeführt hat (für den Hinweis in der App). */
+    @Volatile var lastEditModel: String = "FLUX.2"
+
     /**
-     * Black Forest Labs FLUX.1 Kontext – bearbeitet das echte Foto (Bild-zu-Bild).
-     * Dadurch bleiben Gesichter und Personen erhalten, statt neu gemalt zu werden.
+     * Black Forest Labs – bearbeitet das echte Foto (Bild-zu-Bild), Gesichter und Personen bleiben erhalten.
+     * Zuerst FLUX.2 [pro] (bis zu 8 Bilder, deutlich besser beim Kombinieren mehrerer Fotos),
+     * bei Fehlern Ausweich auf FLUX.1 Kontext (höchstens 4 Bilder).
      */
     suspend fun blackForestLabsEdit(
         apiKey: String, prompt: String, imageBase64: String, aspectRatio: String, extra: List<String> = emptyList(),
     ): ByteArray {
+        val flux2 = JSONObject()
+            .put("prompt", prompt)
+            .put("input_image", imageBase64)
+            .put("output_format", "jpeg")
+            .put("safety_tolerance", 2)
+        // Breite/Höhe weglassen: FLUX.2 übernimmt das Format des Hauptfotos
+        extra.take(7).forEachIndexed { i, img -> flux2.put("input_image_${i + 2}", img) }
+        try {
+            return bflJob(apiKey, "flux-2-pro", flux2).also { lastEditModel = "FLUX.2" }
+        } catch (e: MistralException) {
+            // Schlüssel, Guthaben oder Inhaltsprüfung: Ausweichen hilft nicht
+            if (e.code in listOf(401, 402, 403, 451)) throw e
+            ErrorLog.log("FLUX.2-Bearbeitung", e)
+        }
         val body = JSONObject()
             .put("prompt", prompt)
             .put("input_image", imageBase64)
@@ -71,7 +90,7 @@ object ExternalImageClient {
             .put("safety_tolerance", 2)
         // Zusätzliche Referenzbilder (input_image_2 … input_image_4)
         extra.take(3).forEachIndexed { i, img -> body.put("input_image_${i + 2}", img) }
-        return bflJob(apiKey, "flux-kontext-pro", body)
+        return bflJob(apiKey, "flux-kontext-pro", body).also { lastEditModel = "FLUX Kontext" }
     }
 
     private suspend fun bflJob(apiKey: String, endpoint: String, body: JSONObject): ByteArray =
@@ -116,7 +135,7 @@ object ExternalImageClient {
                     }
                     "Error", "Failed" -> throw MistralException(0, "Black Forest Labs: Bearbeitung fehlgeschlagen.")
                     "Content Moderated", "Request Moderated" ->
-                        throw MistralException(0, "Black Forest Labs hat die Anfrage aus Inhaltsgründen abgelehnt.")
+                        throw MistralException(451, "Black Forest Labs hat die Anfrage aus Inhaltsgründen abgelehnt.")
                 }
             }
             throw MistralException(0, "Black Forest Labs: Zeitüberschreitung.")

@@ -224,11 +224,11 @@ struct ImageStudio: View {
         let userPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             if !refImages.isEmpty && settings.canEditFaithfully {
-                step = "Bearbeite gesichtstreu mit FLUX Kontext …"
+                step = "Bearbeite gesichtstreu mit FLUX …"
                 let instruction = (userPrompt.isEmpty ? "Improve the image" : userPrompt) + ", style: \(style)"
                 let data = try await ImageService.editFaithfully(key: settings.effectiveBflKey, instruction: instruction, images: refImages)
                 image = UIImage(data: data)
-                info = "Black Forest Labs · FLUX Kontext (gesichtstreu)"
+                info = "Black Forest Labs · \(ImageService.lastEditModel) (gesichtstreu)"
                 A11y.announce("Bild fertig")
                 return
             }

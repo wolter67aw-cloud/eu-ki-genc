@@ -185,9 +185,9 @@ final class ChatModel: ObservableObject {
         try Task.checkCancellation()
         let data: Data, provider: String
         if faithful {
-            progress("_Dein Foto wird gesichtstreu bearbeitet (FLUX Kontext) …_")
+            progress("_Dein Foto wird gesichtstreu bearbeitet (FLUX) …_")
             data = try await ImageService.editFaithfully(key: settings.effectiveBflKey, instruction: wish, images: photos)
-            provider = "FLUX Kontext (gesichtstreu)"
+            provider = "\(ImageService.lastEditModel) (gesichtstreu)"
         } else {
             progress("_Das Bild wird gemalt …_")
             let r = try await ImageService.generate(prompt: prompt, aspect: aspect, settings: settings)

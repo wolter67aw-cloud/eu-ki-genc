@@ -80,13 +80,27 @@ object ImageGenerator {
         extraImagesBase64: List<String> = emptyList(),
     ): File {
         if (!canEditFaithfully(s)) throw MistralException(0, "Für gesichtstreue Bearbeitung bitte unter „Optionen → Bildgenerator“ einen Black-Forest-Labs-Schlüssel eintragen.")
-        val wish = instruction.trim().ifBlank { "Improve the photo quality: better lighting, sharper details, natural colors." }
-        val prompt = "Edit this photo as requested: \"$wish\". " +
-            "Keep the exact same person(s): identical face, facial features, identity, age, skin tone, eye shape, " +
-            "hairstyle, expression, body proportions and pose. Do not distort, beautify or replace any face. " +
-            "Keep the original framing and aspect ratio. Only apply the requested change."
+        val prompt = if (extraImagesBase64.isEmpty()) {
+            val wish = instruction.trim().ifBlank { "Improve the photo quality: better lighting, sharper details, natural colors." }
+            "Edit this photo as requested: \"$wish\". " +
+                "Keep the exact same person(s): identical face, facial features, identity, age, skin tone, eye shape, " +
+                "hairstyle, expression, body proportions and pose. Do not distort, beautify or replace any face. " +
+                "Keep the original framing and aspect ratio. Only apply the requested change."
+        } else {
+            // Mehrere Fotos: ausdrücklich zu EINEM Foto zusammenführen (die Bilder werden durchnummeriert)
+            val n = extraImagesBase64.size + 1
+            val wish = instruction.trim().ifBlank { "Put all people from all images together into one natural group photo." }
+            "Combine the $n reference images into ONE realistic photograph. Request: \"$wish\". " +
+                "Image 1 is the main photo: use its scene, background, lighting and camera angle unless the request says otherwise. " +
+                "Bring every person from images 2 to $n into this scene, together with the people from image 1, " +
+                "standing or sitting naturally side by side at a realistic scale. " +
+                "Each person must look exactly like in their own source image: identical face, facial features, identity, age, " +
+                "skin tone, eye shape, hairstyle and body proportions; keep their clothing unless the request changes it. " +
+                "Do not merge, duplicate, swap or invent faces, and do not leave anyone out. " +
+                "Consistent lighting, shadows and perspective; sharp, natural photo quality."
+        }
         val bytes = ExternalImageClient.blackForestLabsEdit(s.bflKey, prompt, imageBase64, aspectRatio(width, height), extraImagesBase64)
-        lastProvider = "FLUX Kontext (gesichtstreu)"
+        lastProvider = "${ExternalImageClient.lastEditModel} (gesichtstreu)"
         return withContext(Dispatchers.IO) { ImageUtils.saveGenerated(app, bytes) }
     }
 

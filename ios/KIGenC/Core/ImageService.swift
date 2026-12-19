@@ -133,10 +133,48 @@ enum ImageService {
         try await bflPost(path: "flux-2-pro", key: key, body: ["prompt": prompt, "width": width, "height": height, "output_format": "jpeg"])
     }
 
-    /// Gesichtstreue Bearbeitung (FLUX Kontext): das Originalbild bleibt erhalten, nur die gewünschte Änderung wird umgesetzt.
+    /// Welches Modell die letzte Bearbeitung ausgeführt hat (für den Hinweis in der App).
+    static var lastEditModel = "FLUX.2"
+
+    /// Auftrag für die gesichtstreue Bearbeitung – bei mehreren Fotos ausdrücklich „zu EINEM Foto zusammenführen“.
+    static func faithfulPrompt(_ instruction: String, imageCount: Int) -> String {
+        let wish = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        if imageCount <= 1 {
+            return (wish.isEmpty ? "Improve the photo quality: better lighting, sharper details, natural colors" : wish) +
+                ". Keep the exact same person, identical face, facial features, skin tone, expression and proportions. Do not alter the face."
+        }
+        let w = wish.isEmpty ? "Put all people from all images together into one natural group photo." : wish
+        return "Combine the \(imageCount) reference images into ONE realistic photograph. Request: \"\(w)\". " +
+            "Image 1 is the main photo: use its scene, background, lighting and camera angle unless the request says otherwise. " +
+            "Bring every person from images 2 to \(imageCount) into this scene, together with the people from image 1, " +
+            "standing or sitting naturally side by side at a realistic scale. " +
+            "Each person must look exactly like in their own source image: identical face, facial features, identity, age, " +
+            "skin tone, eye shape, hairstyle and body proportions; keep their clothing unless the request changes it. " +
+            "Do not merge, duplicate, swap or invent faces, and do not leave anyone out. " +
+            "Consistent lighting, shadows and perspective; sharp, natural photo quality."
+    }
+
+    /// Gesichtstreue Bearbeitung: zuerst FLUX.2 [pro] (bis zu 8 Bilder, deutlich besser beim Kombinieren),
+    /// bei Fehlern FLUX.1 Kontext (höchstens 4 Bilder). Das Originalbild bleibt erhalten.
     static func editFaithfully(key: String, instruction: String, images: [UIImage]) async throws -> Data {
+        let encoded = images.prefix(8).compactMap { $0.scaled(maxSide: 1536).jpegData(compressionQuality: 0.9)?.base64EncodedString() }
+        guard !encoded.isEmpty else { throw APIError(code: 0, message: "Foto nicht lesbar.") }
+        let prompt = faithfulPrompt(instruction, imageCount: encoded.count)
+        var flux2: [String: Any] = ["prompt": prompt, "output_format": "jpeg", "safety_tolerance": 2]
+        for (i, b64) in encoded.enumerated() { flux2[i == 0 ? "input_image" : "input_image_\(i + 1)"] = b64 }
+        do {
+            let data = try await bflPost(path: "flux-2-pro", key: key, body: flux2)
+            lastEditModel = "FLUX.2"
+            return data
+        } catch let e as APIError where [401, 402, 403].contains(e.code) {
+            throw e
+        } catch let e as CancellationError {
+            throw e
+        } catch {
+            // Ausweich auf FLUX.1 Kontext
+        }
         var body: [String: Any] = [
-            "prompt": instruction + ". Keep the exact same person, identical face, facial features, skin tone, expression and proportions. Do not alter the face.",
+            "prompt": faithfulPrompt(instruction, imageCount: min(encoded.count, 4)),
             "output_format": "jpeg",
             "safety_tolerance": 2,
         ]
@@ -148,7 +186,9 @@ enum ImageService {
             let a = first.size.width / max(1, first.size.height)
             body["aspect_ratio"] = a > 1.15 ? "16:9" : (a < 0.87 ? "9:16" : "1:1")
         }
-        return try await bflPost(path: "flux-kontext-pro", key: key, body: body)
+        let data = try await bflPost(path: "flux-kontext-pro", key: key, body: body)
+        lastEditModel = "FLUX Kontext"
+        return data
     }
 }
 

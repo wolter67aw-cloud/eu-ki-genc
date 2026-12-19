@@ -160,6 +160,8 @@ class PhotoEditorViewModel(app: KiApp) : AiToolViewModel(app) {
     val sources = MutableStateFlow<List<String>>(emptyList())
     val selected = MutableStateFlow(0)
     val source = MutableStateFlow<String?>(null)
+    /** Zählt hoch, wenn die Ansicht zum großen Vorschaubild springen soll (z. B. nach dem Zusammenfügen). */
+    val scrollToPreview = MutableStateFlow(0)
 
     fun select(index: Int) {
         val list = sources.value
@@ -223,6 +225,7 @@ class PhotoEditorViewModel(app: KiApp) : AiToolViewModel(app) {
                 sources.value = sources.value + path
                 aiImage.value = null
                 select(sources.value.lastIndex)
+                scrollToPreview.value++
                 message.value = "${list.size} Fotos zu einem Bild zusammengefügt (Foto ${sources.value.size}). " +
                     "Du kannst es jetzt filtern, speichern oder mit KI bearbeiten."
             } catch (e: Exception) {
@@ -374,16 +377,14 @@ class PhotoEditorViewModel(app: KiApp) : AiToolViewModel(app) {
                 val h = bounds.outHeight
                 if (ImageGenerator.canEditFaithfully(s)) {
                     // Echte Bild-zu-Bild-Bearbeitung: Gesichter bleiben erhalten.
-                    val refs = others.take(3)
-                    aiStatus.value = if (refs.isEmpty()) "Das Foto wird gesichtstreu bearbeitet (FLUX Kontext) … ca. 10–30 Sekunden"
-                    else "${refs.size + 1} Fotos werden gesichtstreu kombiniert (FLUX Kontext) … ca. 20–40 Sekunden"
+                    val refs = others.take(7)
+                    aiStatus.value = if (refs.isEmpty()) "Das Foto wird gesichtstreu bearbeitet (FLUX.2) … ca. 10–30 Sekunden"
+                    else "${refs.size + 1} Fotos werden gesichtstreu zu einem Bild kombiniert (FLUX.2) … ca. 20–60 Sekunden"
                     fun b64(p: String) = android.util.Base64.encodeToString(File(p).readBytes(), android.util.Base64.NO_WRAP)
                     val main = withContext(Dispatchers.IO) { b64(path) }
                     val extra = withContext(Dispatchers.IO) { refs.map(::b64) }
-                    val wish = if (refs.isEmpty()) instruction
-                    else "${instruction.ifBlank { "Combine the people and elements of all images naturally into one photo" }}. " +
-                        "Image 1 is the main photo; images 2–${refs.size + 1} are additional references (people, objects, style)."
-                    aiImage.value = ImageGenerator.editFaithfully(app, s, main, w, h, wish, extra)
+                    // Der Kombinier-Auftrag (Bild 1 = Hauptfoto, alle Personen übernehmen) steckt in editFaithfully
+                    aiImage.value = ImageGenerator.editFaithfully(app, s, main, w, h, instruction, extra)
                     aiStatus.value = "Fertig ✓ (${ImageGenerator.lastProvider}) – Gesicht und Person bleiben erhalten."
                     return@launch
                 }
@@ -440,6 +441,9 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
     val aiError by vm.aiError.collectAsStateWithLifecycle()
     val aiStatus by vm.aiStatus.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    // Nach dem Zusammenfügen nach oben zum neuen Bild springen – sonst sieht man das Ergebnis nicht
+    val scrollToPreview by vm.scrollToPreview.collectAsStateWithLifecycle()
+    LaunchedEffect(scrollToPreview) { if (scrollToPreview > 0) listState.animateScrollToItem(0) }
     var showAi by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(aiImage) {
         if (aiImage != null) {
