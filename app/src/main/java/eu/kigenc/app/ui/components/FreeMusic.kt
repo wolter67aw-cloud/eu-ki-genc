@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Piano
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Search
@@ -122,9 +123,18 @@ object FreeMusic {
         }
     }
 
+    /**
+     * Kurze Loops für den Musik-Baukasten (Openverse: u. a. Freesound, ccMixter), 1–60 Sekunden.
+     * Ohne Musik-Kategorie, weil Loops dort oft als Geräusch verschlagwortet sind.
+     */
+    suspend fun searchLoops(query: String): List<FreeTrack> = withContext(Dispatchers.IO) {
+        val q = query.trim().ifBlank { "drum loop" }
+        request(API + "?q=" + URLEncoder.encode(q, "UTF-8") + "&license=cc0,by,pdm&page_size=20", minMs = 1_000, maxMs = 60_000)
+    }
+
     private class OpenverseAuth : IOException("Musik-Suche nicht erreichbar (401).")
 
-    private fun request(url: String): List<FreeTrack> {
+    private fun request(url: String, minMs: Long = 15_000, maxMs: Long = Long.MAX_VALUE): List<FreeTrack> {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 20_000
@@ -150,7 +160,8 @@ object FreeMusic {
                 if (lic !in setOf("cc0", "pdm", "by")) return@mapNotNull skip("lizenz $lic")
                 if (type in setOf("mid", "midi")) return@mapNotNull skip("typ $type")
                 val dur = r.optLong("duration", 0L)
-                if (dur in 1 until 15_000) return@mapNotNull skip("kurz") // zu kurz für Hintergrundmusik
+                if (dur in 1 until minMs) return@mapNotNull skip("kurz") // zu kurz für Hintergrundmusik
+                if (dur > maxMs) return@mapNotNull skip("lang")
                 FreeTrack(
                     id = r.optString("id"), title = r.optString("title").ifBlank { "Ohne Titel" },
                     creator = r.optString("creator").ifBlank { "unbekannt" }, url = fileUrl, durationMs = dur,
@@ -179,11 +190,11 @@ object FreeMusic {
     }
 
     /** Lädt das Stück in den Cache (für das Video). */
-    suspend fun download(context: Context, t: FreeTrack): File = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "freie_musik").apply { mkdirs() }
+    suspend fun download(context: Context, t: FreeTrack, folder: String = "freie_musik", minBytes: Long = 10_000): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, folder).apply { mkdirs() }
         val ext = t.filetype.ifBlank { "mp3" }
         val out = File(dir, "musik_${t.id.take(12).ifBlank { "stueck" }}.$ext")
-        if (out.exists() && out.length() > 10_000) return@withContext out
+        if (out.exists() && out.length() > minBytes) return@withContext out
         var url = URL(t.url)
         repeat(5) {
             val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -201,7 +212,7 @@ object FreeMusic {
                 if (code !in 200..299) throw IOException("Musik konnte nicht geladen werden ($code).")
                 val tmp = File(dir, out.name + ".part")
                 conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-                if (tmp.length() < 10_000) { tmp.delete(); throw IOException("Die Musikdatei ist leer.") }
+                if (tmp.length() < minBytes) { tmp.delete(); throw IOException("Die Musikdatei ist leer.") }
                 tmp.renameTo(out)
                 return@withContext out
             } finally {
@@ -382,8 +393,11 @@ fun MusicPicker(
     onPickFile: () -> Unit,
     onFreeMusic: (File, FreeTrack) -> Unit,
     onRemove: () -> Unit,
+    kitSeconds: Int = 0,
+    onKitMusic: ((eu.kigenc.app.ui.tools.MusicKitResult) -> Unit)? = null,
 ) {
     var showFree by remember { mutableStateOf(false) }
+    var showKit by remember { mutableStateOf(false) }
     val copy = rememberCopyToClipboard()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,6 +410,12 @@ fun MusicPicker(
                 Text("Freie Musik", maxLines = 1)
             }
         }
+        if (onKitMusic != null) {
+            androidx.compose.material3.OutlinedButton(onClick = { showKit = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Piano, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                Text("Musik selbst bauen (Baukasten)", maxLines = 1)
+            }
+        }
         if (musicName != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Musik: $musicName", style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.weight(1f))
@@ -405,6 +425,9 @@ fun MusicPicker(
         credit?.let { MusicCredit(it, copy) }
     }
     if (showFree) FreeMusicDialog(onDismiss = { showFree = false }, onChosen = { f, t -> showFree = false; onFreeMusic(f, t) })
+    if (showKit && onKitMusic != null) eu.kigenc.app.ui.tools.MusicKitDialog(
+        videoSeconds = kitSeconds, onDismiss = { showKit = false }, onUse = { showKit = false; onKitMusic(it) },
+    )
 }
 
 /** Musik-Nachweis (CC BY): bitte in die Beitragsbeschreibung übernehmen. */

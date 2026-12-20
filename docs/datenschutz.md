@@ -25,7 +25,7 @@ Daten verlassen das Gerät nur, wenn du eine Funktion aktiv nutzt:
 | **Pollinations.ai** (nur wenn als Bildgenerator gewählt oder im Modus „Automatisch“ als Ausweich) | Bildgenerierung | nur der Bildtext (Prompt), keine Fotos |
 | **Black Forest Labs** (Freiburg, Deutschland; nur mit eigenem Schlüssel) | Bildgenerierung und gesichtstreue Fotobearbeitung | Bildtext und ggf. das zu bearbeitende Foto |
 | **Deezer** (Paris, Frankreich; nur wenn „Musik beim Start“ eingeschaltet ist oder du „Jetzt anhören“ tippst) | Aktuelle Charts und 30-Sekunden-Hörprobe | keine Inhalte von dir – nur der übliche Abruf (IP-Adresse, gewähltes Genre) |
-| **Openverse** (WordPress.org, USA; nur wenn du bei Werbevideo oder Diashow auf „Freie Musik“ tippst) und die Musik-Quellen (z. B. Jamendo, Wikimedia Commons, Freesound) | Suche nach frei lizenzierter Musik, Hörprobe und Herunterladen des gewählten Stücks | keine Inhalte von dir – nur der übliche Abruf (IP-Adresse, Suchbegriff bzw. gewählte Stimmung) |
+| **Openverse** (WordPress.org, USA; nur wenn du bei Werbevideo oder Diashow auf „Freie Musik“ tippst oder im Musik-Baukasten nach freien Loops suchst) und die Musik-Quellen (z. B. Jamendo, Wikimedia Commons, Freesound) | Suche nach frei lizenzierter Musik bzw. Loops, Hörprobe und Herunterladen des gewählten Stücks (der Musik-Baukasten selbst läuft ohne Internet im Gerät) | keine Inhalte von dir – nur der übliche Abruf (IP-Adresse, Suchbegriff bzw. gewählte Stimmung) |
 | **GitHub** (Microsoft) – nur in der GitHub-Version | Prüfung und Download von App-Updates | technische Verbindungsdaten (IP-Adresse) |
 
 Für die Nutzung von Mistral und Black Forest Labs verwendest du **deinen eigenen API-Schlüssel**; es gelten

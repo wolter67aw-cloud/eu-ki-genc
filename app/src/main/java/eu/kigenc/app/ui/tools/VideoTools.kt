@@ -546,6 +546,13 @@ class SlideshowViewModel(app: KiApp) : AiToolViewModel(app) {
         musicCredit.value = if (track.needsCredit) track.credit else null
     }
 
+    /** Selbst gebaute Musik aus dem Musik-Baukasten übernehmen. */
+    fun setKitMusic(r: MusicKitResult) {
+        music.value = Uri.fromFile(r.file)
+        musicName.value = r.name
+        musicCredit.value = r.credit
+    }
+
     fun create(seconds: Float, title: String, crossfade: Boolean = true) {
         val list = images.value
         if (list.isEmpty() || progress.value != null) return
@@ -680,6 +687,8 @@ fun SlideshowScreen(vm: SlideshowViewModel, onBack: () -> Unit, modifier: Modifi
                         onPickFile = { pickMusic.launch(arrayOf("audio/*")) },
                         onFreeMusic = { f, t -> vm.setFreeMusic(f, t) },
                         onRemove = { vm.setMusic(null) },
+                        kitSeconds = (images.size * seconds).toInt(),
+                        onKitMusic = { vm.setKitMusic(it) },
                     )
                 }
                 item {

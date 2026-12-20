@@ -56,7 +56,13 @@ enum FreeMusic {
         }
     }
 
-    private static func request(_ q: String, music: Bool) async throws -> [FreeTrack] {
+    /// Kurze Loops für den Musik-Baukasten (Openverse: u. a. Freesound, ccMixter), 1–60 Sekunden.
+    static func searchLoops(_ query: String) async throws -> [FreeTrack] {
+        let q = query.trimmingCharacters(in: .whitespaces).isEmpty ? "drum loop" : query
+        return try await request(q, music: false, minMs: 1_000, maxMs: 60_000)
+    }
+
+    private static func request(_ q: String, music: Bool, minMs: Int = 15_000, maxMs: Int = .max) async throws -> [FreeTrack] {
         var c = URLComponents(string: "https://api.openverse.org/v1/audio/")!
         var items = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "license", value: "cc0,by,pdm"),
                      URLQueryItem(name: "page_size", value: "20")]
@@ -83,7 +89,8 @@ enum FreeMusic {
             // iOS spielt kein Ogg/Opus und kein MIDI ab
             if ["ogg", "webm", "mid", "midi"].contains(type) { skipped["typ \(type)", default: 0] += 1; return nil }
             let dur = (r["duration"] as? NSNumber)?.intValue ?? 0
-            if dur > 0 && dur < 15_000 { skipped["kurz", default: 0] += 1; return nil }
+            if dur > 0 && dur < minMs { skipped["kurz", default: 0] += 1; return nil }
+            if dur > maxMs { skipped["lang", default: 0] += 1; return nil }
             return FreeTrack(id: r["id"] as? String ?? UUID().uuidString,
                              title: (r["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Ohne Titel",
                              creator: (r["creator"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "unbekannt",
@@ -108,7 +115,7 @@ enum FreeMusic {
     }
 
     /// Lädt das Stück in den temporären Ordner (für das Video).
-    static func download(_ t: FreeTrack) async throws -> URL {
+    static func download(_ t: FreeTrack, prefix: String = "freie-musik") async throws -> URL {
         var r = URLRequest(url: t.url)
         r.setValue("KI-GenC/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
         r.timeoutInterval = 60
@@ -116,7 +123,7 @@ enum FreeMusic {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200...299).contains(status) else { throw APIError(code: status, message: "Musik konnte nicht geladen werden (\(status)).") }
         let ext = t.filetype.isEmpty ? "mp3" : t.filetype
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("freie-musik-\(t.id.prefix(12)).\(ext)")
+        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("\(prefix)-\(t.id.prefix(12)).\(ext)")
         try? FileManager.default.removeItem(at: dest)
         try FileManager.default.moveItem(at: tmp, to: dest)
         return dest

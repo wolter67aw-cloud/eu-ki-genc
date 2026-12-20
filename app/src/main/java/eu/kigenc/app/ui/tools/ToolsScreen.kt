@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoFilter
+import androidx.compose.material.icons.outlined.Piano
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +56,7 @@ enum class Tool(val title: String, val subtitle: String, val icon: ImageVector, 
     VIDEO_ANALYSIS("Video analysieren", "Was passiert im Video? Inkl. Ton", Icons.Outlined.Movie, "Bild & Medien"),
     VIDEO_CREATE("Video erstellen", "Diashow-Video aus deinen Fotos", Icons.Outlined.Slideshow, "Bild & Medien"),
     PROMO_VIDEO("Werbevideo", "Kurze Werbeclips aus Fotos, Videos und Dateien – mit KI-Texten", Icons.Outlined.Campaign, "Bild & Medien"),
+    MUSIC_KIT("Musik-Baukasten", "Eigene Hintergrundmusik aus Bausteinen – mit echten Instrumenten und freien Loops", Icons.Outlined.Piano, "Bild & Medien"),
     TRANSCRIBE("Audio-Transkription", "Sprache in Text, Protokoll, Zusammenfassung", Icons.Outlined.GraphicEq, "Bild & Medien"),
     DATA("Daten-Analyse", "Tabellen, Statistiken, Muster, Prognosen", Icons.Outlined.Insights, "Analyse & Daten"),
     TASKS("Aufgaben & Termine", "Planen, erinnern, in den Kalender eintragen", Icons.Outlined.Checklist, "Praktische Assistenz"),
@@ -113,6 +115,7 @@ fun ToolsScreen(
         Tool.VIDEO_ANALYSIS -> VideoAnalysisScreen(viewModel(key = "tool_video_$session") { VideoAnalysisViewModel(app) }, back, modifier)
         Tool.VIDEO_CREATE -> SlideshowScreen(viewModel(key = "tool_slideshow_$session") { SlideshowViewModel(app) }, back, modifier)
         Tool.PROMO_VIDEO -> PromoVideoScreen(viewModel(key = "tool_promo_$session") { PromoVideoViewModel(app) }, back, modifier)
+        Tool.MUSIC_KIT -> MusicKitScreen(back, modifier)
         Tool.TRANSCRIBE -> TranscribeScreen(viewModel(key = "tool_transcribe_$session") { TranscribeViewModel(app) }, back, modifier)
         Tool.DATA -> DataScreen(viewModel(key = "tool_data_$session") { DataViewModel(app) }, back, modifier)
         Tool.TASKS -> TasksScreen(

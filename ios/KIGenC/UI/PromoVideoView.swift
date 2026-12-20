@@ -689,6 +689,7 @@ struct PromoVideoView: View {
     @State private var photoSeconds = 2.5
     @State private var clipSeconds = 4.0
     @State private var musicURL: URL?
+    @State private var showKit = false
     @State private var musicTitle: String?
     @State private var musicCredit: String?
     @State private var showFreeMusic = false
@@ -851,6 +852,8 @@ struct PromoVideoView: View {
                     Button { showFreeMusic = true } label: { Label(L("Freie Musik"), systemImage: "music.note.list") }
                         .buttonStyle(.borderedProminent).tint(Theme.cyan)
                 }
+                Button { showKit = true } label: { Label(L("Musik selbst bauen (Baukasten)"), systemImage: "pianokeys") }
+                    .buttonStyle(.bordered).tint(Theme.cyan)
                 if let musicURL {
                     HStack {
                         Text(L("Musik: \(musicTitle ?? musicURL.lastPathComponent)")).font(.caption).lineLimit(1)
@@ -920,6 +923,13 @@ struct PromoVideoView: View {
                 if (try? FileManager.default.copyItem(at: url, to: local)) != nil { musicURL = local; musicTitle = nil; musicCredit = nil }
             }
         })
+        .sheet(isPresented: $showKit) {
+            MusicKitSheet(seconds: Int(PromoRenderer.total(scenes: scenes, photo: photoSeconds, clip: clipSeconds, endCard: endCard != nil).rounded(.up))) { r in
+                musicURL = r.url
+                musicTitle = r.name
+                musicCredit = r.credit
+            }
+        }
         .sheet(isPresented: $showFreeMusic) {
             FreeMusicView { url, track in
                 musicURL = url

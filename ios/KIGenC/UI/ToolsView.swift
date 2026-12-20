@@ -12,6 +12,7 @@ struct ToolsView: View {
         ("Foto-Editor", "slider.horizontal.3", "Filter, Licht, KI-Bearbeitung", AnyView(PhotoEditorView())),
         ("Video", "film", "Analysieren, aufnehmen, Diashow", AnyView(VideoToolView())),
         ("Werbevideo", "megaphone", "Werbeclips aus Fotos, Videos & Dateien – mit KI-Texten", AnyView(PromoVideoView())),
+        ("Musik-Baukasten", "pianokeys", "Eigene Hintergrundmusik aus Bausteinen – mit echten Instrumenten und freien Loops", AnyView(MusicKitToolView())),
         ("Transkription", "waveform", "Audio & Video zu Text", AnyView(TranscribeView())),
         ("Recherche", "globe.europe.africa", "Websuche mit Quellen", AnyView(ResearchView())),
         ("Daten & Statistik", "tablecells", "CSV analysieren", AnyView(DataToolView())),

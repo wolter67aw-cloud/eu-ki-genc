@@ -1298,6 +1298,13 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
         musicCredit.value = if (track.needsCredit) track.credit else null
     }
 
+    /** Selbst gebaute Musik aus dem Musik-Baukasten übernehmen. */
+    fun setKitMusic(r: MusicKitResult) {
+        music.value = Uri.fromFile(r.file)
+        musicName.value = r.name
+        musicCredit.value = r.credit
+    }
+
     fun spec(): PromoSpec = PromoSpec(
         format = format.value,
         scenes = scenes.value,
@@ -1896,6 +1903,8 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                     onPickFile = { pickMusic.launch(arrayOf("audio/*")) },
                     onFreeMusic = { f, t -> vm.setFreeMusic(f, t) },
                     onRemove = { vm.setMusic(null) },
+                    kitSeconds = ((PromoRenderer.totalMs(vm.spec()) + 999) / 1000).toInt(),
+                    onKitMusic = { vm.setKitMusic(it) },
                 )
             }
 
