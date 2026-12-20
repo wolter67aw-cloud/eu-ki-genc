@@ -165,6 +165,8 @@ struct PromoScene: Identifiable {
     var label: String
     var caption = ""
     var thumb: UIImage?
+    /// Eigene Länge dieser Szene in Sekunden (von der KI-Regie gewählt); 0 = Standard.
+    var seconds: Double = 0
 }
 
 struct PromoDoc: Identifiable {
@@ -206,8 +208,10 @@ enum PromoRenderer {
 
     static func duration(_ s: PromoScene, photo: Double, clip: Double) -> Double {
         switch s.kind {
-        case .image: return photo
-        case .clip(_, let d): return max(1, min(clip, d > 0 ? d : clip))
+        case .image: return s.seconds > 0 ? min(8, max(1, s.seconds)) : photo
+        case .clip(_, let d):
+            if s.seconds > 0 { return max(1, min(10, min(s.seconds, d > 0 ? d : s.seconds))) }
+            return max(1, min(clip, d > 0 ? d : clip))
         }
     }
 
@@ -708,6 +712,10 @@ struct PromoVideoView: View {
     @State private var ideaCount = 5
     @State private var ideaStatus: String?
     @State private var ideaTask: Task<Void, Never>?
+    /// KI-Regie (eigene Fotos) läuft – Statusanzeige in der richtigen Karte
+    @State private var directing = false
+    /// KI wählt passende freie Musik selbst (nur wenn noch keine Musik gewählt ist)
+    @State private var autoMusic = true
 
     private var style: PromoStyle {
         PromoStyle(transition: transition, textAnim: textAnim, motion: motion, backdrop: backdrop, textStyle: textStyle,
@@ -756,6 +764,7 @@ struct PromoVideoView: View {
                 ForEach(Array(scenes.enumerated()), id: \.element.id) { index, scene in
                     sceneRow(index, scene)
                 }
+                if !scenes.isEmpty { directCard }
 
                 heading("2. Plattform & Format")
                 Text(L("Wo soll das Video laufen?")).font(.subheadline)
@@ -825,6 +834,11 @@ struct PromoVideoView: View {
 
                 heading("6. Länge & Musik")
                 HStack { Text("Sekunden pro Foto/Seite: \(String(format: "%.1f", photoSeconds))"); Slider(value: $photoSeconds, in: 1.5...5, step: 0.5) }
+                    .onChange(of: photoSeconds) { _, _ in clearSceneSeconds() }
+                if scenes.contains(where: { $0.seconds > 0 }) {
+                    Text(L("Die KI hat jeder Szene eine eigene Länge gegeben. Der Regler setzt alle wieder gleich."))
+                        .font(.caption).foregroundStyle(Theme.secondaryText)
+                }
                 if scenes.contains(where: { if case .clip = $0.kind { return true } else { return false } }) {
                     HStack { Text("Höchstens Sekunden pro Clip: \(String(format: "%.1f", clipSeconds))"); Slider(value: $clipSeconds, in: 2...10, step: 0.5) }
                     Text(L("Von jedem Clip wird der Anfang verwendet (ohne Originalton).")).font(.caption).foregroundStyle(Theme.secondaryText)
@@ -915,6 +929,176 @@ struct PromoVideoView: View {
         }
     }
 
+    /// KI-Regie: die KI macht aus den eigenen Fotos/Clips das ganze Video.
+    private var directCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L("KI-Regie: Die KI macht das Video"), systemImage: "wand.and.stars")
+                .font(.headline).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+            Text(L("Die KI sieht sich deine \(scenes.count) Szenen an, ordnet sie zu einer Geschichte (Aufhänger, Inhalt, Höhepunkt, Abschluss), schreibt Einblendungen, Slogan und Aufruf, wählt Stil, Farbe und Tempo jeder Szene – und erstellt das Video. Danach kannst du alles ändern."))
+                .font(.caption).foregroundStyle(Theme.secondaryText)
+            Toggle(L("Musik automatisch wählen"), isOn: $autoMusic).font(.subheadline).disabled(busy)
+            if let ideaStatus, directing {
+                HStack {
+                    ProgressView()
+                    Text(L(ideaStatus)).font(.callout)
+                    Spacer()
+                    Button(L("Abbrechen")) { ideaTask?.cancel(); ideaTask = nil; self.ideaStatus = nil; directing = false }
+                }
+            } else {
+                GradientButton(title: "KI macht das Video", icon: "wand.and.stars", busy: false) {
+                    ideaTask = Task { await aiDirect() }
+                }
+                .disabled(!settings.hasKey || busy)
+            }
+        }
+        .card()
+    }
+
+    private func clearSceneSeconds() {
+        if scenes.contains(where: { $0.seconds > 0 }) { for i in scenes.indices { scenes[i].seconds = 0 } }
+    }
+
+    /// Stil-Felder für die KI-Anweisung (gemeinsam für Idee und KI-Regie).
+    private var styleFields: String {
+        let colorNames = PromoRenderer.colors.map { $0.0 }.joined(separator: ", ")
+        return """
+        "color": eine von \(colorNames) – passend zu Marke und Stimmung,
+        "transition": eine von \(PromoTransition.allCases.map { $0.label }.joined(separator: ", ")),
+        "text_animation": eine von \(PromoTextAnim.allCases.map { $0.label }.joined(separator: ", ")),
+        "motion": eine von \(PromoMotion.allCases.map { $0.label }.joined(separator: ", ")) (Dynamisch für Energie, Ruhig für Eleganz),
+        "text_style": eine von \(PromoTextStyle.allCases.map { $0.label }.joined(separator: ", ")),
+        "backdrop": eine von \(PromoBackdrop.allCases.map { $0.label }.joined(separator: ", ")),
+        "music_mood": eine von \(FreeMusic.moods.map { $0.0 }.joined(separator: ", ")) – passend zur Stimmung des Videos.
+        """
+    }
+
+    /// Stil aus der KI-Antwort übernehmen.
+    private func applyStyle(_ o: [String: Any]) {
+        func str(_ k: String) -> String { (o[k] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        if let i = PromoRenderer.colors.firstIndex(where: { $0.0.lowercased() == str("color") }) { endColor = i }
+        if let t = PromoTransition.allCases.first(where: { $0.label.lowercased() == str("transition") }) { transition = t }
+        if let a = PromoTextAnim.allCases.first(where: { $0.label.lowercased() == str("text_animation") }) { textAnim = a }
+        if let m = PromoMotion.allCases.first(where: { $0.label.lowercased() == str("motion") }) { motion = m }
+        if let t = PromoTextStyle.allCases.first(where: { $0.label.lowercased() == str("text_style") }) { textStyle = t }
+        if let b = PromoBackdrop.allCases.first(where: { $0.label.lowercased() == str("backdrop") }) { backdrop = b }
+    }
+
+    /// Passende freie Musik selbst aussuchen (nur wenn „Musik automatisch“ an und noch keine Musik gewählt ist).
+    @MainActor
+    private func autoPickMusic(_ mood: String) async {
+        guard autoMusic, musicURL == nil else { return }
+        let m = mood.trimmingCharacters(in: .whitespacesAndNewlines)
+        let term = FreeMusic.moods.first(where: { $0.0.lowercased() == m.lowercased() })?.1 ?? (m.isEmpty ? FreeMusic.moods[0].1 : m)
+        ideaStatus = "Passende Musik wird ausgesucht …"
+        do {
+            let total = PromoRenderer.total(scenes: scenes, photo: photoSeconds, clip: clipSeconds, endCard: endCard != nil)
+            let tracks = try await FreeMusic.search(term)
+            guard let pick = tracks.first(where: { Double($0.durationMs) / 1000 >= total }) ?? tracks.max(by: { $0.durationMs < $1.durationMs }) else { return }
+            let url = try await FreeMusic.download(pick)
+            musicURL = url
+            musicTitle = "\(pick.title) – \(pick.creator)"
+            musicCredit = pick.needsCredit ? pick.credit : nil
+        } catch {
+            if Task.isCancelled { return }
+            ErrorLog.report(error, context: "Werbevideo-Musik automatisch")
+            info = "Keine passende Musik gefunden – das Video entsteht ohne Musik (du kannst unten selbst eine wählen)."
+        }
+    }
+
+    /// KI-Regie für eigene Fotos und Clips: Reihenfolge, Texte, Stil, Tempo, Musik – und das Video.
+    @MainActor
+    private func aiDirect() async {
+        guard !scenes.isEmpty, progress == nil else { return }
+        error = nil; info = nil
+        directing = true
+        ideaStatus = "Die KI sieht sich deine Szenen an …"
+        defer { ideaStatus = nil; ideaTask = nil; directing = false }
+        let seen = Array(scenes.prefix(8))
+        var images: [String] = []
+        var kinds: [String] = []
+        for (i, s) in seen.enumerated() {
+            switch s.kind {
+            case .image(let img, let fit):
+                if let d = img.scaled(maxSide: 768).dataURL { images.append(d) }
+                kinds.append("\(i + 1): \(fit ? "Dokumentseite" : "Foto")")
+            case .clip(let url, let d):
+                if let f = await AttachmentLoader.videoFrames(url, count: 1).first, let du = f.scaled(maxSide: 768).dataURL { images.append(du) }
+                kinds.append("\(i + 1): Videoclip (\(Int(d)) s)")
+            }
+        }
+        if Task.isCancelled { return }
+        let docText = String(docs.filter { !$0.text.isEmpty }.map { "### \($0.name)\n\($0.text)" }.joined(separator: "\n\n").prefix(8_000))
+        let topic = about.trimmingCharacters(in: .whitespacesAndNewlines)
+        let maxSec = platform?.maxSec ?? 30
+        let prompt = """
+        Du führst Regie bei einem professionellen Werbevideo für \(platform?.label ?? format.title) (\(format.title)).
+        Was beworben wird: \(topic.isEmpty ? "(nicht angegeben – aus den Bildern und Unterlagen ableiten)" : topic)
+        Die \(images.count) Bilder sind die Szenen 1–\(seen.count) (bei Videoclips ein Standbild); die Szenen sind:
+        \(kinds.joined(separator: "\n"))
+        \(docText.isEmpty ? "" : "\nUnterlagen:\n\(docText)\n")
+        Plane das Video wie ein Profi: starker Aufhänger in den ersten 2 Sekunden (das stärkste, auffälligste Bild zuerst), dann Inhalt mit Abwechslung (nicht zwei ähnliche Bilder hintereinander), Höhepunkt, ruhiger Abschluss. Tempo: Aufhänger kurz, Detail- und Produktbilder etwas länger, Dokumentseiten lang genug zum Lesen. Ziel-Gesamtlänge höchstens \(maxSec) Sekunden.
+        Antworte nur als JSON-Objekt mit den Feldern:
+        "about": was beworben wird (1 kurzer Satz),
+        "slogan": kurzer, einprägsamer Werbeslogan (max. 7 Wörter),
+        "scenes": Liste ALLER \(seen.count) Szenen in der neuen Reihenfolge, je ein Objekt mit "scene" (Nummer 1–\(seen.count), jede genau einmal), "caption" (Einblendung, max. 5 Wörter, ohne Emojis, kein Wiederholen des Slogans) und "seconds" (1.5 bis 5, Videoclips höchstens ihre Länge),
+        "cta": Aufruf zum Handeln (max. 4 Wörter),
+        "name": Firmen- oder Produktname nur wenn erkennbar, sonst leer,
+        "contact": Webseite/Telefon/Adresse NUR wenn wörtlich in Bildern oder Unterlagen, sonst leer,
+        \(styleFields)
+        Texte auf Deutsch, werbewirksam und ehrlich – keine erfundenen Preise, Adressen oder Versprechen.
+        """
+        let messages = [
+            ApiMessage(role: "system", text: "Du bist ein erfahrener Werbefilm-Regisseur, Cutter und Werbetexter für Social-Media-Videos."),
+            ApiMessage(role: "user", text: prompt, images: images),
+        ]
+        var raw = ""
+        var lastError: Error?
+        var tried = Set<String>()
+        for m in [settings.chatModel, "mistral-medium-latest", MistralClient.fallbackModel] where tried.insert(m).inserted {
+            do {
+                raw = try await MistralClient.shared.complete(key: settings.key, model: m, messages: messages, json: true, temperature: 0.7)
+                if !raw.isEmpty { break }
+            } catch let e as APIError where e.code == 401 || e.code == 429 {
+                error = friendly(e); return
+            } catch {
+                if Task.isCancelled { return }
+                lastError = error
+            }
+        }
+        guard let start = raw.firstIndex(of: "{"), let end = raw.lastIndex(of: "}"),
+              let data = String(raw[start...end]).data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            error = lastError.map(friendly) ?? "Die KI hat keinen verwertbaren Plan geliefert."
+            return
+        }
+        func str(_ k: String) -> String { (o[k] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        var ordered: [PromoScene] = []
+        for e in (o["scenes"] as? [[String: Any]] ?? []) {
+            let idx = ((e["scene"] as? NSNumber)?.intValue ?? 0) - 1
+            guard seen.indices.contains(idx), !ordered.contains(where: { $0.id == seen[idx].id }) else { continue }
+            var sc = seen[idx]
+            let cap = (e["caption"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cap.isEmpty { sc.caption = String(cap.prefix(120)) }
+            let secs = (e["seconds"] as? NSNumber)?.doubleValue ?? 0
+            sc.seconds = secs > 0 ? min(8, max(1.5, secs)) : 0
+            ordered.append(sc)
+        }
+        let rest = scenes.filter { s in !ordered.contains(where: { $0.id == s.id }) }
+        scenes = ordered + rest
+        if topic.isEmpty, !str("about").isEmpty { about = String(str("about").prefix(500)) }
+        if !str("slogan").isEmpty { slogan = String(str("slogan").prefix(80)) }
+        if !str("cta").isEmpty { endCta = String(str("cta").prefix(40)) }
+        if endName.isEmpty, !str("name").isEmpty { endName = String(str("name").prefix(60)) }
+        if endContact.isEmpty, !str("contact").isEmpty { endContact = String(str("contact").prefix(160)) }
+        applyStyle(o)
+        endOn = true
+        await autoPickMusic(str("music_mood"))
+        if Task.isCancelled { return }
+        resultURL = nil
+        ideaStatus = nil
+        await create()
+    }
+
     /// Schnellstart: Video aus einer Idee (KI plant, malt Bilder und erstellt das Video).
     private var ideaCard: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -931,7 +1115,8 @@ struct PromoVideoView: View {
             }
             .pickerStyle(.segmented)
             .disabled(busy)
-            if let ideaStatus {
+            Toggle(L("Musik automatisch wählen"), isOn: $autoMusic).font(.subheadline).disabled(busy)
+            if let ideaStatus, !directing {
                 HStack {
                     ProgressView()
                     Text(L(ideaStatus)).font(.callout)
@@ -979,6 +1164,7 @@ struct PromoVideoView: View {
     /// Kürzt die Sekunden pro Foto (und ggf. pro Clip) auf die empfohlene Länge der Plattform.
     private func fitToPlatform(_ p: PromoPlatform) {
         guard !scenes.isEmpty else { return }
+        clearSceneSeconds()
         let maxS = Double(p.maxSec)
         let hasEnd = endCard != nil
         let parts = scenes.count + (hasEnd ? 1 : 0)
@@ -1014,7 +1200,6 @@ struct PromoVideoView: View {
         ideaStatus = "Die KI plant dein Video …"
         defer { ideaStatus = nil; ideaTask = nil }
         let where_ = platform?.label ?? format.title
-        let colorNames = PromoRenderer.colors.map { $0.0 }.joined(separator: ", ")
         let prompt = """
         Plane ein kurzes Werbevideo für \(where_) (\(format.title)) zu dieser Idee:
         "\(text)"
@@ -1022,14 +1207,13 @@ struct PromoVideoView: View {
         Antworte nur als JSON-Objekt mit den Feldern:
         "about": was beworben wird (1 kurzer Satz),
         "slogan": kurzer, einprägsamer Werbeslogan (max. 8 Wörter),
-        "scenes": Liste mit genau \(ideaCount) Szenen in sinnvoller Reihenfolge (Aufhänger, Inhalt, Abschluss), je ein Objekt mit
-          "caption": Einblendung (max. 6 Wörter, ohne Emojis) und
-          "image_prompt": detaillierte englische Bildbeschreibung für einen Bildgenerator (Motiv, Umgebung, Licht, Farben, Kamera), fotorealistische Werbefotografie, KEIN Text, keine Buchstaben, keine Logos im Bild,
+        "scenes": Liste mit genau \(ideaCount) Szenen wie in einem professionellen Werbespot: Szene 1 ist ein starker Aufhänger (überraschend, emotional, sofort klar worum es geht), dann Inhalt mit Abwechslung, Höhepunkt, Abschluss. Wechsle die Einstellungen (Totale, Halbnah, Nahaufnahme, Detail, Menschen in Aktion) und halte Licht, Farbwelt und Stil über alle Szenen einheitlich. Je Szene ein Objekt mit
+          "caption": Einblendung (max. 5 Wörter, ohne Emojis, nicht der Slogan),
+          "seconds": Länge der Szene (1.5 bis 4; Aufhänger kurz, Höhepunkt etwas länger) und
+          "image_prompt": detaillierte englische Bildbeschreibung für einen Bildgenerator (Einstellungsgröße, Motiv, Umgebung, Licht, Farben, Kamera und Objektiv), hochwertige Werbefotografie, einheitlicher Look, KEIN Text, keine Buchstaben, keine Logos im Bild,
         "cta": Aufruf zum Handeln (max. 4 Wörter),
         "name": Firmen- oder Produktname nur wenn in der Idee genannt, sonst leer,
-        "color": eine von \(colorNames) – passend zur Stimmung,
-        "transition": eine von Überblenden, Schieben, Zoom, Wischen,
-        "text_animation": eine von Einblenden, Hochgleiten, Aufpoppen, Schreibmaschine.
+        \(styleFields)
         Texte auf Deutsch (image_prompt auf Englisch), werbewirksam und ehrlich: keine erfundenen Preise, Adressen, Telefonnummern oder Versprechen.
         """
         let messages = [
@@ -1062,9 +1246,7 @@ struct PromoVideoView: View {
         if !str("slogan").isEmpty { slogan = String(str("slogan").prefix(80)) }
         if !str("cta").isEmpty { endCta = String(str("cta").prefix(40)) }
         if endName.isEmpty, !str("name").isEmpty { endName = String(str("name").prefix(60)) }
-        if let i = PromoRenderer.colors.firstIndex(where: { $0.0.lowercased() == str("color").lowercased() }) { endColor = i }
-        if let t = PromoTransition.allCases.first(where: { $0.label.lowercased() == str("transition").lowercased() }) { transition = t }
-        if let a = PromoTextAnim.allCases.first(where: { $0.label.lowercased() == str("text_animation").lowercased() }) { textAnim = a }
+        applyStyle(o)
         endOn = true
         let wanted = Array(plan.prefix(max(0, PromoRenderer.maxScenes - scenes.count)))
         guard !wanted.isEmpty else { error = "Kein Platz mehr – höchstens \(PromoRenderer.maxScenes) Szenen."; return }
@@ -1075,6 +1257,7 @@ struct PromoVideoView: View {
             if Task.isCancelled { return }
             ideaStatus = "Bild \(k + 1) von \(wanted.count) wird gemalt …"
             let caption = String(((sc["caption"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+            let secs = (sc["seconds"] as? NSNumber)?.doubleValue ?? 0
             var imagePrompt = ((sc["image_prompt"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if imagePrompt.isEmpty { imagePrompt = "\(text), \(caption)" }
             imagePrompt += ", professional advertising photo, high detail, no text, no letters, no logo"
@@ -1082,7 +1265,8 @@ struct PromoVideoView: View {
                 let (data, _) = try await ImageService.generate(prompt: imagePrompt, aspect: aspect, settings: settings)
                 guard let img = UIImage(data: data) else { continue }
                 let small = img.scaled(maxSide: 1600)
-                scenes.append(PromoScene(kind: .image(small, fit: false), label: "KI-Bild", caption: caption, thumb: Self.thumb(small)))
+                scenes.append(PromoScene(kind: .image(small, fit: false), label: "KI-Bild", caption: caption, thumb: Self.thumb(small),
+                                         seconds: secs > 0 ? min(6, max(1.5, secs)) : 0))
                 made += 1
             } catch {
                 if Task.isCancelled { return }
@@ -1094,6 +1278,8 @@ struct PromoVideoView: View {
             error = "Es konnte kein Bild erzeugt werden: \(imageError.map(friendly) ?? "unbekannter Fehler")"
             return
         }
+        await autoPickMusic(str("music_mood"))
+        if Task.isCancelled { return }
         resultURL = nil
         ideaStatus = nil
         await create()
