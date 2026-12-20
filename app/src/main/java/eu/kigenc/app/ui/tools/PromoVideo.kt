@@ -81,6 +81,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import eu.kigenc.app.ui.components.ReportAiButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -143,6 +145,8 @@ data class PromoScene(
     val clipMs: Long = 0,
     val caption: String = "",
     val thumb: ImageBitmap? = null,
+    /** Eigene Länge dieser Szene (von der KI-Regie gewählt); 0 = Standard aus „Sekunden pro Foto/Clip“. */
+    val durationMs: Long = 0,
 )
 
 /** Inhalt einer hinzugefügten Datei – nur als Information für die KI-Werbetexte. */
@@ -234,8 +238,11 @@ object PromoRenderer {
         fun release() {}
     }
 
-    fun durationOf(scene: PromoScene, photoMs: Long, clipMs: Long): Long = when (scene.kind) {
-        PromoSceneKind.CLIP -> min(clipMs, scene.clipMs.takeIf { it > 0 } ?: clipMs).coerceAtLeast(1000L)
+    fun durationOf(scene: PromoScene, photoMs: Long, clipMs: Long): Long = when {
+        scene.durationMs > 0 && scene.kind == PromoSceneKind.CLIP ->
+            min(scene.durationMs, scene.clipMs.takeIf { it > 0 } ?: scene.durationMs).coerceIn(1000L, 10_000L)
+        scene.durationMs > 0 -> scene.durationMs.coerceIn(1000L, 8000L)
+        scene.kind == PromoSceneKind.CLIP -> min(clipMs, scene.clipMs.takeIf { it > 0 } ?: clipMs).coerceAtLeast(1000L)
         else -> photoMs
     }
 
@@ -933,6 +940,164 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
     /** Fortschritt „Video aus Idee“ (null = läuft nicht). */
     val ideaStatus = MutableStateFlow<String?>(null)
     private var ideaJob: kotlinx.coroutines.Job? = null
+    /** true, solange die KI-Regie (eigene Fotos) läuft – für die Statusanzeige an der richtigen Stelle. */
+    val directing = MutableStateFlow(false)
+    /** KI wählt passende freie Musik selbst (nur wenn noch keine Musik gewählt ist). */
+    val autoMusic = MutableStateFlow(true)
+
+    /** Eigene Szenenlängen der KI verwerfen (z. B. wenn „Sekunden pro Foto“ verschoben wird). */
+    fun clearSceneDurations() {
+        if (scenes.value.any { it.durationMs > 0 }) scenes.value = scenes.value.map { it.copy(durationMs = 0) }
+    }
+
+    /** Stil aus der KI-Antwort übernehmen (Farbe, Übergang, Text-Animation, Bewegung, Textband, Hintergrund). */
+    private fun applyStyle(o: JSONObject) {
+        PROMO_COLORS.indexOfFirst { it.first.equals(o.optString("color").trim(), ignoreCase = true) }.takeIf { it >= 0 }?.let { endColor.value = it }
+        PromoTransition.entries.firstOrNull { it.label.equals(o.optString("transition").trim(), ignoreCase = true) }?.let { transition.value = it }
+        PromoTextAnim.entries.firstOrNull { it.label.equals(o.optString("text_animation").trim(), ignoreCase = true) }?.let { textAnim.value = it }
+        PromoMotion.entries.firstOrNull { it.label.equals(o.optString("motion").trim(), ignoreCase = true) }?.let { motion.value = it }
+        PromoTextStyle.entries.firstOrNull { it.label.equals(o.optString("text_style").trim(), ignoreCase = true) }?.let { textStyle.value = it }
+        PromoBackdrop.entries.firstOrNull { it.label.equals(o.optString("backdrop").trim(), ignoreCase = true) }?.let { backdrop.value = it }
+    }
+
+    /** Stil-Felder für die KI-Anweisung (gemeinsam für Idee und KI-Regie). */
+    private fun styleFields(): String = buildString {
+        appendLine("\"color\": eine von ${PROMO_COLORS.joinToString(", ") { it.first }} – passend zu Marke und Stimmung,")
+        appendLine("\"transition\": eine von ${PromoTransition.entries.joinToString(", ") { it.label }},")
+        appendLine("\"text_animation\": eine von ${PromoTextAnim.entries.joinToString(", ") { it.label }},")
+        appendLine("\"motion\": eine von ${PromoMotion.entries.joinToString(", ") { it.label }} (Dynamisch für Energie, Ruhig für Eleganz),")
+        appendLine("\"text_style\": eine von ${PromoTextStyle.entries.joinToString(", ") { it.label }},")
+        appendLine("\"backdrop\": eine von ${PromoBackdrop.entries.joinToString(", ") { it.label }},")
+        appendLine("\"music_mood\": eine von ${eu.kigenc.app.ui.components.FreeMusic.MOODS.joinToString(", ") { it.first }} – passend zur Stimmung des Videos.")
+    }
+
+    /**
+     * Passende freie Musik selbst aussuchen (nur wenn „Musik automatisch“ an ist und noch keine Musik gewählt wurde).
+     * Bevorzugt Stücke, die mindestens so lang sind wie das Video. Fehler sind nicht schlimm – dann ohne Musik.
+     */
+    private suspend fun autoPickMusic(mood: String) {
+        if (!autoMusic.value || music.value != null) return
+        val moods = eu.kigenc.app.ui.components.FreeMusic.MOODS
+        val term = moods.firstOrNull { it.first.equals(mood.trim(), ignoreCase = true) }?.second ?: mood.trim().ifBlank { moods[0].second }
+        ideaStatus.value = "Passende Musik wird ausgesucht …"
+        try {
+            val total = PromoRenderer.totalMs(spec())
+            val tracks = eu.kigenc.app.ui.components.FreeMusic.search(term)
+            val pick = tracks.firstOrNull { it.durationMs >= total } ?: tracks.maxByOrNull { it.durationMs } ?: return
+            val file = eu.kigenc.app.ui.components.FreeMusic.download(app, pick)
+            setFreeMusic(file, pick)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ErrorLog.log("Werbevideo-Musik automatisch", e)
+            message.value = "Keine passende Musik gefunden – das Video entsteht ohne Musik (du kannst unten selbst eine wählen)."
+        }
+    }
+
+    /**
+     * KI-Regie für eigene Fotos und Clips: Die KI sieht sich die Szenen an, ordnet sie zu einer Geschichte
+     * (Aufhänger → Inhalt → Höhepunkt → Abschluss), schreibt Einblendungen, Slogan und Aufruf, wählt Stil,
+     * Farbe und die Länge jeder Szene, sucht passende Musik und erstellt das Video.
+     */
+    fun aiDirect() {
+        val list = scenes.value
+        if (list.isEmpty()) {
+            message.value = "Füge zuerst Fotos oder Videos hinzu – die KI macht daraus das Video."
+            return
+        }
+        if (ideaJob?.isActive == true || progress.value != null) return
+        ideaJob = viewModelScope.launch {
+            val s = settingsOrNull() ?: return@launch
+            directing.value = true
+            ideaStatus.value = "Die KI sieht sich deine Szenen an …"
+            try {
+                val seen = list.take(8)
+                val images = withContext(Dispatchers.IO) { sceneImages(seen, 8) }
+                val docText = docs.value.filter { !it.text.isNullOrBlank() }.joinToString("\n\n") { "### ${it.name}\n${it.text}" }.take(8_000)
+                val p = platform.value
+                val prompt = buildString {
+                    appendLine("Du führst Regie bei einem professionellen Werbevideo für ${p?.label ?: format.value.label} (${format.value.label}).")
+                    appendLine("Was beworben wird: ${description.value.trim().ifBlank { "(nicht angegeben – aus den Bildern und Unterlagen ableiten)" }}")
+                    appendLine("Die ${images.size} Bilder sind die Szenen 1–${images.size} (bei Videoclips ein Standbild); die Szenen sind:")
+                    seen.forEachIndexed { i, sc ->
+                        val kind = when (sc.kind) { PromoSceneKind.CLIP -> "Videoclip (${sc.clipMs / 1000} s)"; PromoSceneKind.PDF_PAGE -> "Dokumentseite"; else -> "Foto" }
+                        appendLine("${i + 1}: $kind")
+                    }
+                    if (docText.isNotBlank()) appendLine("\nUnterlagen:\n$docText")
+                    appendLine()
+                    appendLine("Plane das Video wie ein Profi: starker Aufhänger in den ersten 2 Sekunden (das stärkste, auffälligste Bild zuerst), ")
+                    appendLine("dann Inhalt mit Abwechslung (nicht zwei ähnliche Bilder hintereinander), Höhepunkt, ruhiger Abschluss. Tempo: Aufhänger kurz, ")
+                    appendLine("Detail- und Produktbilder etwas länger, Dokumentseiten lang genug zum Lesen. Ziel-Gesamtlänge höchstens ${p?.maxSec ?: 30} Sekunden.")
+                    appendLine("Antworte nur als JSON-Objekt mit den Feldern:")
+                    appendLine("\"about\": was beworben wird (1 kurzer Satz),")
+                    appendLine("\"slogan\": kurzer, einprägsamer Werbeslogan (max. 7 Wörter),")
+                    appendLine("\"scenes\": Liste ALLER ${seen.size} Szenen in der neuen Reihenfolge, je ein Objekt mit \"scene\" (Nummer 1–${seen.size}, jede genau einmal), ")
+                    appendLine("  \"caption\" (Einblendung, max. 5 Wörter, ohne Emojis, kein Wiederholen des Slogans) und \"seconds\" (1.5 bis 5, Videoclips höchstens ihre Länge),")
+                    appendLine("\"cta\": Aufruf zum Handeln (max. 4 Wörter),")
+                    appendLine("\"name\": Firmen- oder Produktname nur wenn erkennbar, sonst leer,")
+                    appendLine("\"contact\": Webseite/Telefon/Adresse NUR wenn wörtlich in Bildern oder Unterlagen, sonst leer,")
+                    append(styleFields())
+                    append("Texte auf Deutsch, werbewirksam und ehrlich – keine erfundenen Preise, Adressen oder Versprechen.")
+                }
+                var raw = ""
+                var last: Exception? = null
+                for (m in listOf(s.chatModel, "mistral-medium-latest", MistralClient.FALLBACK_MODEL).distinct()) {
+                    try {
+                        raw = app.mistral.complete(
+                            s.apiKey, m,
+                            listOf(
+                                ApiMessage("system", "Du bist ein erfahrener Werbefilm-Regisseur, Cutter und Werbetexter für Social-Media-Videos."),
+                                ApiMessage("user", prompt, extraImages = images),
+                            ),
+                            json = true, temperature = 0.7,
+                        )
+                        if (raw.isNotBlank()) break
+                    } catch (e: MistralException) {
+                        if (e.code == 401 || e.code == 429) throw e
+                        last = e
+                    }
+                }
+                if (raw.isBlank()) throw last ?: IllegalStateException("Die KI hat keinen Plan geliefert.")
+                val o = JSONObject(raw.substringAfter('{', "").let { "{$it" }.substringBeforeLast('}') + "}")
+                // Reihenfolge, Texte und Längen übernehmen (unbekannte/fehlende Szenen hinten anhängen)
+                val plan = o.optJSONArray("scenes")
+                val ordered = mutableListOf<PromoScene>()
+                if (plan != null) {
+                    for (i in 0 until plan.length()) {
+                        val e = plan.optJSONObject(i) ?: continue
+                        val idx = e.optInt("scene", 0) - 1
+                        val sc = seen.getOrNull(idx) ?: continue
+                        if (ordered.any { it.id == sc.id }) continue
+                        val secs = e.optDouble("seconds", 0.0).takeIf { !it.isNaN() } ?: 0.0
+                        ordered += sc.copy(
+                            caption = e.optString("caption").trim().take(120).ifBlank { sc.caption },
+                            durationMs = if (secs > 0) (secs * 1000).toLong().coerceIn(1500L, 8000L) else 0L,
+                        )
+                    }
+                }
+                val rest = list.filter { sc -> ordered.none { it.id == sc.id } }
+                scenes.value = ordered + rest
+                o.optString("about").trim().takeIf { it.isNotBlank() && description.value.isBlank() }?.let { description.value = it.take(500) }
+                o.optString("slogan").trim().takeIf { it.isNotBlank() }?.let { slogan.value = it.take(80) }
+                o.optString("cta").trim().takeIf { it.isNotBlank() }?.let { endCta.value = it.take(40) }
+                if (endName.value.isBlank()) o.optString("name").trim().takeIf { it.isNotBlank() }?.let { endName.value = it.take(60) }
+                if (endContact.value.isBlank()) o.optString("contact").trim().takeIf { it.isNotBlank() }?.let { endContact.value = it.take(160) }
+                applyStyle(o)
+                endCardOn.value = true
+                autoPickMusic(o.optString("music_mood"))
+                result.value = null
+                ideaStatus.value = null
+                create()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message.value = e.report("Werbevideo-KI-Regie")
+            } finally {
+                ideaStatus.value = null
+                directing.value = false
+            }
+        }
+    }
 
     fun choosePlatform(p: PromoPlatform?) {
         platform.value = p
@@ -950,6 +1115,7 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
     /** Kürzt die Sekunden pro Foto (und ggf. pro Clip), damit das Video die empfohlene Länge der Plattform einhält. */
     fun fitToPlatform() {
         val p = platform.value ?: return
+        clearSceneDurations()
         val list = scenes.value
         if (list.isEmpty()) return
         val maxMs = p.maxSec * 1000L
@@ -1180,15 +1346,16 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
                     appendLine("Antworte nur als JSON-Objekt mit den Feldern:")
                     appendLine("\"about\": was beworben wird (1 kurzer Satz),")
                     appendLine("\"slogan\": kurzer, einprägsamer Werbeslogan (max. 8 Wörter),")
-                    appendLine("\"scenes\": Liste mit genau $count Szenen in sinnvoller Reihenfolge (Aufhänger, Inhalt, Abschluss), je ein Objekt mit")
-                    appendLine("  \"caption\": Einblendung (max. 6 Wörter, ohne Emojis) und")
-                    appendLine("  \"image_prompt\": detaillierte englische Bildbeschreibung für einen Bildgenerator (Motiv, Umgebung, Licht, Farben, Kamera), " +
-                        "fotorealistische Werbefotografie, KEIN Text, keine Buchstaben, keine Logos im Bild,")
+                    appendLine("\"scenes\": Liste mit genau $count Szenen wie in einem professionellen Werbespot: Szene 1 ist ein starker Aufhänger ")
+                    appendLine("  (überraschend, emotional, sofort klar worum es geht), dann Inhalt mit Abwechslung, Höhepunkt, Abschluss. Wechsle die Einstellungen ")
+                    appendLine("  (Totale, Halbnah, Nahaufnahme, Detail, Menschen in Aktion) und halte Licht, Farbwelt und Stil über alle Szenen einheitlich. Je Szene ein Objekt mit")
+                    appendLine("  \"caption\": Einblendung (max. 5 Wörter, ohne Emojis, nicht der Slogan),")
+                    appendLine("  \"seconds\": Länge der Szene (1.5 bis 4; Aufhänger kurz, Höhepunkt etwas länger) und")
+                    appendLine("  \"image_prompt\": detaillierte englische Bildbeschreibung für einen Bildgenerator (Einstellungsgröße, Motiv, Umgebung, Licht, Farben, " +
+                        "Kamera und Objektiv), hochwertige Werbefotografie, einheitlicher Look, KEIN Text, keine Buchstaben, keine Logos im Bild,")
                     appendLine("\"cta\": Aufruf zum Handeln (max. 4 Wörter),")
                     appendLine("\"name\": Firmen- oder Produktname nur wenn in der Idee genannt, sonst leer,")
-                    appendLine("\"color\": eine von ${PROMO_COLORS.joinToString(", ") { it.first }} – passend zur Stimmung,")
-                    appendLine("\"transition\": eine von Überblenden, Schieben, Zoom, Wischen,")
-                    appendLine("\"text_animation\": eine von Einblenden, Hochgleiten, Aufpoppen, Schreibmaschine.")
+                    append(styleFields())
                     append("Texte auf Deutsch (image_prompt auf Englisch), werbewirksam und ehrlich: keine erfundenen Preise, Adressen, Telefonnummern oder Versprechen.")
                 }
                 var raw = ""
@@ -1214,9 +1381,7 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
                 o.optString("slogan").trim().takeIf { it.isNotBlank() }?.let { slogan.value = it.take(80) }
                 o.optString("cta").trim().takeIf { it.isNotBlank() }?.let { endCta.value = it.take(40) }
                 if (endName.value.isBlank()) o.optString("name").trim().takeIf { it.isNotBlank() }?.let { endName.value = it.take(60) }
-                PROMO_COLORS.indexOfFirst { it.first.equals(o.optString("color").trim(), ignoreCase = true) }.takeIf { it >= 0 }?.let { endColor.value = it }
-                PromoTransition.entries.firstOrNull { it.label.equals(o.optString("transition").trim(), ignoreCase = true) }?.let { transition.value = it }
-                PromoTextAnim.entries.firstOrNull { it.label.equals(o.optString("text_animation").trim(), ignoreCase = true) }?.let { textAnim.value = it }
+                applyStyle(o)
                 endCardOn.value = true
                 // Bilder erzeugen (nacheinander, jede fertige Szene erscheint sofort)
                 val (gw, gh) = ImageGenerator.sizeFor(format.value.w, format.value.h)
@@ -1228,6 +1393,7 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
                     ensureActive()
                     ideaStatus.value = "Bild ${k + 1} von ${wanted.size} wird gemalt …"
                     val caption = sc.optString("caption").trim().take(120)
+                    val secs = sc.optDouble("seconds", 0.0).takeIf { !it.isNaN() } ?: 0.0
                     val imagePrompt = sc.optString("image_prompt").trim().ifBlank { "$text, ${caption}" } +
                         ", professional advertising photo, high detail, no text, no letters, no logo"
                     try {
@@ -1235,6 +1401,7 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
                         val bmp = withContext(Dispatchers.IO) { PromoRenderer.decodeImage(app, Uri.fromFile(file), 400) }
                         scenes.value = scenes.value + PromoScene(
                             kind = PromoSceneKind.PHOTO, uri = Uri.fromFile(file), label = "KI-Bild", caption = caption, thumb = thumb(bmp),
+                            durationMs = if (secs > 0) (secs * 1000).toLong().coerceIn(1500L, 6000L) else 0L,
                         )
                         bmp?.recycle()
                         made++
@@ -1246,6 +1413,7 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
                 }
                 if (made == 0) throw IllegalStateException("Es konnte kein Bild erzeugt werden: ${lastError ?: "unbekannter Fehler"}")
                 if (made < wanted.size) message.value = "${wanted.size - made} Bild(er) konnten nicht erzeugt werden – das Video entsteht mit $made Szenen."
+                autoPickMusic(o.optString("music_mood"))
                 result.value = null
                 ideaStatus.value = null
                 create()
@@ -1335,7 +1503,7 @@ class PromoVideoViewModel(app: KiApp) : AiToolViewModel(app) {
     }
 
     /** Bis zu 6 Szenenbilder (klein) für die KI. */
-    private fun sceneImages(list: List<PromoScene>): List<String> = list.take(6).mapNotNull { sc ->
+    private fun sceneImages(list: List<PromoScene>, max: Int = 6): List<String> = list.take(max).mapNotNull { sc ->
         runCatching {
             val bmp = when (sc.kind) {
                 PromoSceneKind.PHOTO -> PromoRenderer.decodeImage(app, sc.uri, 768)
@@ -1440,6 +1608,8 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
     val idea by vm.idea.collectAsStateWithLifecycle()
     val ideaScenes by vm.ideaScenes.collectAsStateWithLifecycle()
     val ideaStatus by vm.ideaStatus.collectAsStateWithLifecycle()
+    val directing by vm.directing.collectAsStateWithLifecycle()
+    val autoMusic by vm.autoMusic.collectAsStateWithLifecycle()
 
     // Während des Erstellens Bildschirm anlassen – sonst kann Android die App im Hintergrund beenden.
     val view = androidx.compose.ui.platform.LocalView.current
@@ -1490,7 +1660,8 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                                 FilterChip(selected = ideaScenes == n, onClick = { vm.ideaScenes.value = n }, label = { Text("$n") }, enabled = !busy)
                             }
                         }
-                        if (ideaStatus != null) {
+                        AutoMusicRow(autoMusic, enabled = !busy) { vm.autoMusic.value = it }
+                        if (ideaStatus != null && !directing) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.size(8.dp))
@@ -1567,6 +1738,40 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
             }
 
             // 2. Plattform & Format
+            // KI-Regie: die KI macht aus den eigenen Fotos/Clips das ganze Video
+            if (scenes.isNotEmpty()) item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Spacer(Modifier.size(8.dp))
+                            Text(
+                                "KI-Regie: Die KI macht das Video", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        Text(
+                            "Die KI sieht sich deine ${scenes.size} Szenen an, ordnet sie zu einer Geschichte (Aufhänger, Inhalt, Höhepunkt, Abschluss), " +
+                                "schreibt Einblendungen, Slogan und Aufruf, wählt Stil, Farbe und Tempo jeder Szene – und erstellt das Video. Danach kannst du alles ändern.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        AutoMusicRow(autoMusic, enabled = !busy) { vm.autoMusic.value = it }
+                        if (ideaStatus != null && directing) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.size(8.dp))
+                                Text(ideaStatus ?: "", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                                OutlinedButton(onClick = vm::cancelIdea) { Text("Abbrechen") }
+                            }
+                        } else {
+                            Button(onClick = vm::aiDirect, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("KI macht das Video")
+                            }
+                        }
+                    }
+                }
+            }
+
             item { PromoHeading("2. Plattform & Format") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1669,7 +1874,13 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
             item { PromoHeading("6. Länge & Musik") }
             item {
                 Column {
-                    SecondsSlider("Sekunden pro Foto/Seite", photoSeconds, 1.5f..5f) { vm.photoSeconds.value = it }
+                    SecondsSlider("Sekunden pro Foto/Seite", photoSeconds, 1.5f..5f) { vm.photoSeconds.value = it; vm.clearSceneDurations() }
+                    if (scenes.any { it.durationMs > 0 }) {
+                        Text(
+                            "Die KI hat jeder Szene eine eigene Länge gegeben. Der Regler setzt alle wieder gleich.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (scenes.any { it.kind == PromoSceneKind.CLIP }) {
                         SecondsSlider("Höchstens Sekunden pro Clip", clipSeconds, 2f..10f) { vm.clipSeconds.value = it }
                         Text(
@@ -1762,6 +1973,21 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 }
             }
         }
+    }
+}
+
+/** Schalter „Musik automatisch wählen“ (KI sucht passende freie Musik, wenn noch keine gewählt ist). */
+@Composable
+private fun AutoMusicRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Musik automatisch wählen", style = MaterialTheme.typography.labelLarge)
+            Text("Die KI sucht passende freie Musik aus (nur wenn du keine eigene gewählt hast).", style = MaterialTheme.typography.labelSmall)
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
