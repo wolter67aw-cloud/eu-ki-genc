@@ -232,15 +232,22 @@ fun FreeMusicDialog(onDismiss: () -> Unit, onChosen: (File, FreeTrack) -> Unit) 
     var downloading by remember { mutableStateOf<String?>(null) }
     val player = remember { arrayOfNulls<MediaPlayer>(1) }
 
-    fun stop() {
-        player[0]?.runCatching { stop(); release() }
+    // Hörprobe beenden. Wichtig: der Player wird ausdrücklich angesprochen (p.stop()) – ein bloßes stop()
+    // innerhalb von player.run {…} rief früher diese Funktion selbst endlos auf und ließ die App abstürzen.
+    fun stopPreview() {
+        val p = player[0]
         player[0] = null
         playing = null
         preparing = null
+        if (p != null) {
+            runCatching { p.setOnPreparedListener(null); p.setOnCompletionListener(null); p.setOnErrorListener(null) }
+            runCatching { p.stop() }
+            runCatching { p.release() }
+        }
     }
 
     fun run(q: String) {
-        stop()
+        stopPreview()
         loading = true; error = null
         scope.launch {
             try {
@@ -259,8 +266,8 @@ fun FreeMusicDialog(onDismiss: () -> Unit, onChosen: (File, FreeTrack) -> Unit) 
     }
 
     fun toggle(t: FreeTrack) {
-        if (playing == t.id || preparing == t.id) { stop(); return }
-        stop()
+        if (playing == t.id || preparing == t.id) { stopPreview(); return }
+        stopPreview()
         preparing = t.id
         val mp = MediaPlayer()
         player[0] = mp
@@ -268,22 +275,22 @@ fun FreeMusicDialog(onDismiss: () -> Unit, onChosen: (File, FreeTrack) -> Unit) 
             mp.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).setUsage(AudioAttributes.USAGE_MEDIA).build())
             mp.setDataSource(t.url)
             mp.setOnPreparedListener { if (player[0] === mp) { it.start(); preparing = null; playing = t.id } }
-            mp.setOnCompletionListener { if (player[0] === mp) stop() }
-            mp.setOnErrorListener { _, _, _ -> if (player[0] === mp) { stop(); error = "Hörprobe nicht abspielbar." }; true }
+            mp.setOnCompletionListener { if (player[0] === mp) stopPreview() }
+            mp.setOnErrorListener { _, _, _ -> if (player[0] === mp) { stopPreview(); error = "Hörprobe nicht abspielbar." }; true }
             mp.prepareAsync()
-        }.onFailure { stop(); error = "Hörprobe nicht abspielbar." }
+        }.onFailure { stopPreview(); error = "Hörprobe nicht abspielbar." }
     }
 
     LaunchedEffect(Unit) { run(FreeMusic.MOODS[0].second) }
-    DisposableEffect(Unit) { onDispose { stop() } }
+    DisposableEffect(Unit) { onDispose { stopPreview() } }
 
-    Dialog(onDismissRequest = { stop(); onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { stopPreview(); onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Freie Musik", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f).asHeading())
-                    IconButton(onClick = { stop(); onDismiss() }) { Icon(Icons.Filled.Close, "Schließen") }
+                    IconButton(onClick = { stopPreview(); onDismiss() }) { Icon(Icons.Filled.Close, "Schließen") }
                 }
                 Text(
                     "Musik aus dem Internet (Openverse: Jamendo, Wikimedia, Freesound) – nur Stücke, die du in Videos verwenden " +
@@ -334,7 +341,7 @@ fun FreeMusicDialog(onDismiss: () -> Unit, onChosen: (File, FreeTrack) -> Unit) 
                                         CircularProgressIndicator(Modifier.size(28.dp).a11yLabel("Musik wird geladen …"), strokeWidth = 2.dp)
                                     } else {
                                         Button(onClick = {
-                                            stop()
+                                            stopPreview()
                                             downloading = t.id; error = null
                                             scope.launch {
                                                 try {
