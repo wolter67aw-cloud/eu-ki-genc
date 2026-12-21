@@ -29,6 +29,9 @@ eine pro Lauf; erledigte Ideen hier streichen.** Claude-Funktionen werden mit Mi
 (Claude-Funktionen alle erledigt: Projekte, Gedächtnis, Dateien, Live-Vorschau, Websuche, Code ausführen, Nachdenken & Stile.)
 
 Weitere Ideen:
+- iOS: Chats robuster speichern (aus der App-Prüfung vom 21.12.2026, Wunsch des Nutzers) – bisher liegen alle Unterhaltungen samt Bildern (Data-URLs) in EINER Datei conversations.json, die bei jeder Nachricht komplett neu geschrieben wird; ist ein Eintrag beschädigt, lädt die App eine leere Liste und überschreibt beim nächsten Speichern alles. Ziel: jede Unterhaltung als eigene Datei (wie Android, chats/<id>.json), tolerantes Laden (ein kaputter Eintrag darf die anderen nicht mitreißen), einmalige Übernahme der alten conversations.json (alte Datei erst nach erfolgreicher Übernahme entfernen bzw. als Kopie behalten). Datenformat der einzelnen Unterhaltung nicht brechen
+- iOS: Datensicherung (Sichern/Wiederherstellen als ZIP) wie auf Android (BackupManager) – Chats, Projekte, Aufgaben, Ideen, Ergebnisse, Gedächtnis, Einstellungen; API-Schlüssel NICHT mitsichern; möglichst dasselbe ZIP-Format, damit eine Sicherung später auch zwischen Android und iPhone übertragbar wird (aus der App-Prüfung vom 21.12.2026)
+- iOS-Chat: Verlauf pro Anfrage begrenzen wie auf Android (letzte 40 Nachrichten, höchstens 8 Bilder aus den letzten 3 eigenen Bild-Nachrichten) – bisher gehen bei jeder Nachricht der ganze Verlauf und alle Bilder an Mistral (teurer, kann bei langen Chats fehlschlagen) (aus der App-Prüfung vom 21.12.2026)
 - Angeheftete Aufträge per Ziehen umsortieren
 - Android: App-Shortcuts (langes Drücken aufs Symbol) für angeheftete Aufträge
 - Im geöffneten Chat suchen (Lupe oben, mit „nächster/vorheriger Treffer“)
