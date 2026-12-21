@@ -192,7 +192,9 @@ fun MainScreen(
     // Querformat (Handy gedreht, Tablet, Foldable quer): Navigation als Leiste links statt unten → mehr Platz in der Höhe
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val useRail = config.screenWidthDp > config.screenHeightDp && config.screenWidthDp >= 480
-    val navTabs = Tab.entries.filter { it != Tab.CODE }
+    // Neues Design: vier Einträge – „Studio“ und „Code“ stehen ganz oben unter „Werkzeuge“
+    val navTabs = listOf(Tab.START, Tab.CHAT, Tab.TOOLS, Tab.SETTINGS)
+    val isOn: (Tab) -> Boolean = { t -> tab == t || (t == Tab.TOOLS && (tab == Tab.CODE || tab == Tab.STUDIO)) }
 
     Scaffold(
         // Leiste „Nr. 1 der Charts“ erscheint über der Navigationsleiste, solange die Hörprobe läuft
@@ -200,12 +202,11 @@ fun MainScreen(
         bottomBar = {
             if (!imeVisible && !useRail) {
                 NavigationBar {
-                    // „Code“ ist über Start und Werkzeuge erreichbar (max. 5 Einträge in der Leiste)
                     navTabs.forEach { t ->
                         NavigationBarItem(
-                            selected = tab == t || (t == Tab.TOOLS && tab == Tab.CODE),
+                            selected = isOn(t),
                             onClick = { tab = t },
-                            icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
+                            icon = { Icon(if (isOn(t)) t.selectedIcon else t.icon, contentDescription = null) },
                             label = { Text(t.label) }
                         )
                     }
@@ -222,15 +223,20 @@ fun MainScreen(
                 Tab.START -> eu.kigenc.app.ui.start.StartScreen(
                     startVm,
                     onOpenTool = { toolRequest = it; tab = Tab.TOOLS },
+                    onShowAll = { tab = Tab.TOOLS },
                     modifier = screenModifier,
                 )
                 Tab.CHAT -> ChatScreen(chatVm, screenModifier, shared, onSharedConsumed)
-                Tab.STUDIO -> StudioScreen(studioVm, screenModifier)
+                Tab.STUDIO -> {
+                    BackHandler { tab = Tab.TOOLS }
+                    StudioScreen(studioVm, screenModifier, onBack = { tab = Tab.TOOLS })
+                }
                 Tab.TOOLS -> ToolsScreen(
                     screenModifier,
                     request = toolRequest,
                     onRequestHandled = { toolRequest = null },
                     onOpenCode = { tab = Tab.CODE },
+                    onOpenStudio = { tab = Tab.STUDIO },
                     ideaRequest = ideaRequest,
                     onIdeaRequestHandled = { ideaRequest = null },
                     focusNewTask = focusNewTask,
@@ -260,9 +266,9 @@ fun MainScreen(
                     ) {
                         navTabs.forEach { t ->
                             NavigationRailItem(
-                                selected = tab == t || (t == Tab.TOOLS && tab == Tab.CODE),
+                                selected = isOn(t),
                                 onClick = { tab = t },
-                                icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
+                                icon = { Icon(if (isOn(t)) t.selectedIcon else t.icon, contentDescription = null) },
                                 label = { Text(t.label) }
                             )
                         }
