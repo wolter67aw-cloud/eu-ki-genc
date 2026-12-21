@@ -35,7 +35,8 @@ struct ToolsView: View {
             Entry(id: "music", title: "Musik-Baukasten", icon: "pianokeys", sub: "Eigene Hintergrundmusik aus Bausteinen – mit echten Instrumenten und freien Loops", hue: .amber, dest: AnyView(MusicKitToolView())),
             Entry(id: "transcribe", title: "Transkription", icon: "waveform", sub: "Audio & Video zu Text", hue: .green, dest: AnyView(TranscribeView())),
         ]),
-        ToolGroup(id: "Analyse & Alltag", entries: [
+        ToolGroup(id: "Sport, Analyse & Alltag", entries: [
+            Entry(id: "sport", title: "Sport", icon: "figure.run", sub: "Trainingspläne, Technik und Regeln für deine Sportart – von Laufen bis Kegeln", hue: .orange, dest: AnyView(SportHubView())),
             Entry(id: "data", title: "Daten & Statistik", icon: "tablecells", sub: "CSV analysieren", hue: .blue, dest: AnyView(DataToolView())),
             Entry(id: "research", title: "Recherche", icon: "globe.europe.africa", sub: "Websuche mit Quellen", hue: .green, dest: AnyView(ResearchView())),
             Entry(id: "tasks", title: "Aufgaben", icon: "checklist", sub: "Planen mit Erinnerung", hue: .violet, dest: AnyView(TasksView())),

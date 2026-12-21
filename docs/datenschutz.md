@@ -36,6 +36,11 @@ Vor der ersten Nutzung weist dich die App in einem **Datenschutz-Hinweis** auf d
 fragt nach deiner Zustimmung. Ohne Zustimmung werden keine Anfragen an KI-Dienste gesendet. Du kannst die
 Zustimmung jederzeit unter **Optionen** widerrufen.
 
+**Werkzeug „Sport“:** Sportart, Ziel und Niveau sowie – nur wenn du sie einträgst – Wettkampftermin und
+körperliche Einschränkungen werden mit deiner Anfrage an Mistral gesendet, damit die KI den Plan anpassen
+kann. Angaben zu Einschränkungen können Gesundheitsdaten sein; sie sind freiwillig – trag nur ein, was du
+teilen möchtest. Angeheftete Sportarten bleiben auf deinem Gerät.
+
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir angeforderten Funktion) sowie
 deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.
 

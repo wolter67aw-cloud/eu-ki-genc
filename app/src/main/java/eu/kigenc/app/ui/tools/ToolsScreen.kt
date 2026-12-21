@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -83,6 +84,7 @@ enum class Tool(val title: String, val subtitle: String, val icon: ImageVector, 
     DATA("Daten-Analyse", "Tabellen, Statistiken, Muster, Prognosen", Icons.Outlined.Insights, "Analyse & Daten"),
     TASKS("Aufgaben & Termine", "Planen, erinnern, in den Kalender eintragen", Icons.Outlined.Checklist, "Praktische Assistenz"),
     RESEARCH("Recherche", "Aktuelle Infos aus dem Web mit Quellen", Icons.Outlined.TravelExplore, "Praktische Assistenz"),
+    SPORT("Sport", "Trainingspläne, Technik und Regeln für deine Sportart – von Laufen bis Kegeln", Icons.Outlined.FitnessCenter, "Praktische Assistenz"),
     RESULTS("Gespeicherte Ergebnisse", "Recherchen, Transkripte, Analysen und Pläne wiederfinden", Icons.Outlined.Inventory2, "Verlauf"),
 }
 
@@ -146,6 +148,7 @@ fun ToolsScreen(
             focusNew = focusNewTask, onFocusHandled = onFocusNewTaskHandled,
         )
         Tool.RESEARCH -> ResearchScreen(viewModel(key = "tool_research_$session") { ResearchViewModel(app) }, back, modifier)
+        Tool.SPORT -> SportScreen(viewModel(key = "tool_sport_$session") { SportViewModel(app) }, back, modifier)
         Tool.RESULTS -> {
             val vm: ResultsViewModel = viewModel(key = "tool_results_$session") { ResultsViewModel(app) }
             androidx.compose.runtime.LaunchedEffect(Unit) { vm.refresh() }
@@ -163,7 +166,7 @@ private fun Tool.hue(): Hue = when (this) {
     Tool.PHOTO -> Hue.PINK
     Tool.VIDEO_ANALYSIS, Tool.DATA -> Hue.BLUE
     Tool.VIDEO_CREATE, Tool.TASKS -> Hue.VIOLET
-    Tool.PROMO_VIDEO -> Hue.ORANGE
+    Tool.PROMO_VIDEO, Tool.SPORT -> Hue.ORANGE
     Tool.TRANSCRIBE, Tool.RESEARCH -> Hue.GREEN
     Tool.RESULTS -> Hue.CYAN
 }
@@ -183,7 +186,7 @@ private fun ToolsHub(modifier: Modifier, onOpenStudio: () -> Unit, onOpen: (Tool
     val groups = listOf(
         "Erstellen" to listOf(studio, entry(Tool.CODE)),
         "Bild, Video & Ton" to listOf(Tool.PHOTO, Tool.PROMO_VIDEO, Tool.VIDEO_CREATE, Tool.VIDEO_ANALYSIS, Tool.MUSIC_KIT, Tool.TRANSCRIBE).map(::entry),
-        "Analyse & Alltag" to listOf(Tool.DATA, Tool.RESEARCH, Tool.TASKS, Tool.IDEAS).map(::entry),
+        "Sport, Analyse & Alltag" to listOf(Tool.SPORT, Tool.DATA, Tool.RESEARCH, Tool.TASKS, Tool.IDEAS).map(::entry),
         "Verlauf" to listOf(entry(Tool.RESULTS)),
     )
     val q = query.trim()
