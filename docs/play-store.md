@@ -5,10 +5,10 @@
 **Kurzbeschreibung (max. 80 Zeichen):**
 Europäische KI für Chat, Texte, Bilder, Sprache und Code – ohne Werbung.
 
-**Ausführliche Beschreibung (ohne Emojis, Stand 26.11.2026):**
+**Ausführliche Beschreibung (ohne Emojis, Stand 21.12.2026, v1.0.178; höchstens 4000 Zeichen):**
 
 ```
-KI-GenC ist deine vielseitige KI-Assistenz mit Mistral AI aus Europa. Sag einfach in eigenen Worten, was du brauchst – oder wähle Schritt für Schritt aus 12 Bereichen.
+KI-GenC ist deine vielseitige KI-Assistenz mit Mistral AI aus Europa. Sag einfach in eigenen Worten, was du brauchst – oder tippe auf einen der Schnellstarts wie Schreiben, Übersetzen, Recherche oder Bild.
 
 CHAT
 • Fragen stellen, Fotos (auch direkt mit der Kamera) und Dateien mitschicken, per Sprache eingeben, Antworten vorlesen lassen
@@ -22,15 +22,13 @@ CHAT
 • Live-Vorschau für Webseiten, Grafiken und Diagramme aus Antworten
 • Bilder erzeugen direkt im Chat: einfach „Erstelle ein Bild von …“ schreiben
 
-STUDIO
-• E-Mails, Briefe, Berichte, Zusammenfassungen und Social-Media-Texte
-• Übersetzen in 23 Sprachen – auch per Mikrofon
-• Bilder erzeugen in vielen Stilen, mit Referenzfotos
-
 WERKZEUGE
+• Studio: E-Mails, Briefe, Berichte und Social-Media-Texte, Übersetzen in 23 Sprachen (auch per Mikrofon), Bilder in vielen Stilen
+• Sport: Trainingsplan, Technik, Regeln und Wettkampf-Vorbereitung für 13 Sportarten von Laufen bis Kegeln – und jede weitere zum Eintippen
 • Foto-Editor: verbessern, Filter, mehrere Fotos zusammenfügen, KI-Bearbeitung
+• Werbevideo: kurze Clips für Reels, TikTok und Status aus Fotos, Videos und Dateien – auf Wunsch führt die KI Regie und wählt passende freie Musik
+• Musik-Baukasten: eigene Hintergrundmusik aus Bausteinen
 • Video: analysieren und Diashows aus deinen Fotos erstellen
-• Werbevideo: kurze Clips für Reels, TikTok und Status aus Fotos, Videos und Dateien – mit KI-Werbetexten und Musik
 • Audio-Transkription: Sprache in Text, Protokoll und Zusammenfassung
 • Daten-Analyse: Tabellen (CSV) auswerten, Statistiken und Prognosen
 • Aufgaben und Termine mit Erinnerung
@@ -38,11 +36,16 @@ WERKZEUGE
 • Ideen-Sammlung mit Sprachmemo, Skizze und Zeitkapsel
 • Code-Assistent: Programme schreiben, erklären und Fehler finden
 
-DESIGN
-15 Designs, mehrere App-Symbole und einstellbare Schriftgröße.
+DESIGN UND BEDIENUNG
+• Aufgeräumte Oberfläche mit farbigen Symbolen und Suche in den Werkzeugen
+• 16 Designs, Umschalter Hell, Dunkel oder Automatisch, mehrere App-Symbole
+• App in 10 Sprachen, einstellbare Schriftgröße, für Vorlesefunktion (TalkBack) beschriftet
 
 DATENSCHUTZ
 Keine Werbung, kein Tracking, kein Benutzerkonto. Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Deine Anfragen gehen an Mistral AI (Rechenzentren in der EU). Du nutzt deinen eigenen Mistral-Schlüssel – der Tarif „Experiment“ ist kostenlos und in wenigen Minuten eingerichtet.
+
+HINWEIS ZU SPORT UND GESUNDHEIT
+KI-GenC ist kein Medizinprodukt und dient nicht dazu, Krankheiten zu diagnostizieren, zu behandeln, zu heilen oder ihnen vorzubeugen. Trainingsvorschläge der KI ersetzen keinen ärztlichen Rat. Wende dich bei gesundheitlichen Fragen, Beschwerden oder Vorerkrankungen an eine Ärztin, einen Arzt oder eine andere medizinische Fachperson.
 
 KI-Antworten können Fehler enthalten. Unangemessene KI-Inhalte kannst du direkt in der App melden.
 
@@ -69,7 +72,9 @@ KI-GenC ist ein unabhängiges Angebot und steht in keiner Verbindung zu Mistral 
 5. **KI-GenC-PlayStore.aab** aus dem neuesten GitHub-Release im geschlossenen Test hochladen
 6. Geschlossener Test: mindestens 12 Tester, 14 Tage ohne Unterbrechung
 7. Produktionszugang beantragen
-8. Automatischer Upload: einmalig Dienstkonto einrichten und als Secret `PLAY_SERVICE_ACCOUNT_JSON` hinterlegen – danach lädt der Workflow „Google Play hochladen“ (`.github/workflows/play.yml`, `scripts/play_upload.py`) jede neue Version in den geschlossenen Test (Track per Repository-Variable `PLAY_TRACK`, Standard `alpha`)
+8. Erklärung zu Gesundheits-Apps (App-Inhalte → „Health Apps“): seit dem Werkzeug „Sport“ (v1.0.178) „Health and fitness → Activity and Fitness“ angeben; die Beschreibung oben enthält den dafür verlangten Hinweis (kein Medizinprodukt, ärztlichen Rat einholen)
+9. Datensicherheit: „Fitness-Informationen“ und „Gesundheitsinformationen“ ergänzen (freiwillige Eingaben im Sport-Formular gehen an Mistral; Zweck: App-Funktionen)
+10. Automatischer Upload: einmalig Dienstkonto einrichten und als Secret `PLAY_SERVICE_ACCOUNT_JSON` hinterlegen – danach lädt der Workflow „Google Play hochladen“ (`.github/workflows/play.yml`, `scripts/play_upload.py`) jede neue Version in den geschlossenen Test (Track per Repository-Variable `PLAY_TRACK`, Standard `alpha`)
 
 Ausführliche Schritt-für-Schritt-Anleitung mit allen Formular-Antworten: Claude-Dokument
 „KI-GenC im Google Play Store – Schritt für Schritt“ (19.11.2026).
