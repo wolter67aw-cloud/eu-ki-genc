@@ -133,14 +133,19 @@ struct AppIconPicker: View {
                                 Text(L(c.label)).font(.caption2).foregroundStyle(Theme.text).lineLimit(1)
                             }
                             .frame(width: 72)
+                            // VoiceOver: nur der Name (sonst wird der Dateiname des Symbols mitgelesen)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(L(c.label))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(current == c.iconName ? .isSelected : [])
                     }
                 }
                 .padding(.vertical, 4)
             }
             if let error { Text(L(error)).font(.caption).foregroundStyle(.orange) }
         }
+        .announceChanges(error)
     }
 
     func set(_ name: String?) {

@@ -16,6 +16,25 @@ enum A11y {
     }
 }
 
+/// VoiceOver: liest Status-, Hinweis- und Fehlertexte vor, sobald sie erscheinen oder sich ändern.
+private struct AnnounceChanges: ViewModifier {
+    let texts: [String?]
+    func body(content: Content) -> some View {
+        content.onChange(of: texts) { old, new in
+            var message: String?
+            for (i, t) in new.enumerated() where i < old.count && t != old[i] {
+                if let t, !t.isEmpty { message = t }
+            }
+            if let message { A11y.announce(message) }
+        }
+    }
+}
+
+extension View {
+    /// Wichtigsten Text zuletzt angeben (z. B. Fehler) – ändern sich mehrere zugleich, wird der letzte angesagt.
+    func announceChanges(_ texts: String?...) -> some View { modifier(AnnounceChanges(texts: texts)) }
+}
+
 // MARK: Markdown mit Codeblöcken
 
 struct MarkdownView: View {

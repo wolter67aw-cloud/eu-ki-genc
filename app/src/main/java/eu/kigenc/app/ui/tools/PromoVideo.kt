@@ -35,7 +35,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,17 +81,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import eu.kigenc.app.i18n.I18n
+import eu.kigenc.app.ui.components.AnnounceWhenFinished
 import eu.kigenc.app.ui.components.ReportAiButton
+import eu.kigenc.app.ui.components.a11yAnnounce
+import eu.kigenc.app.ui.components.a11yLabel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -1631,6 +1637,10 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.setMusic(uri) }
     val busy = progress != null || ideaStatus != null
 
+    // TalkBack: Bescheid geben, sobald Dateien übernommen sind bzw. das Video fertig ist
+    AnnounceWhenFinished(loading, message == null && (scenes.isNotEmpty() || docs.isNotEmpty()), "Dateien gelesen – Szenen im Video: ${scenes.size}")
+    AnnounceWhenFinished(progress != null, message == null && result != null, "Werbevideo fertig – Abspielen, Speichern und Teilen unten")
+
     ToolScaffold("Werbevideo", onBack, modifier, message, vm::clearMessage) { inner ->
         LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
             item {
@@ -1664,13 +1674,16 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Szenen:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             listOf(4, 5, 6).forEach { n ->
-                                FilterChip(selected = ideaScenes == n, onClick = { vm.ideaScenes.value = n }, label = { Text("$n") }, enabled = !busy)
+                                FilterChip(
+                                    selected = ideaScenes == n, onClick = { vm.ideaScenes.value = n }, label = { Text("$n") }, enabled = !busy,
+                                    modifier = Modifier.a11yLabel("$n Szenen"),
+                                )
                             }
                         }
                         AutoMusicRow(autoMusic, enabled = !busy) { vm.autoMusic.value = it }
                         if (ideaStatus != null && !directing) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(Modifier.size(18.dp).clearAndSetSemantics {}, strokeWidth = 2.dp)
                                 Spacer(Modifier.size(8.dp))
                                 Text(ideaStatus ?: "", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                                 OutlinedButton(onClick = vm::cancelIdea) { Text("Abbrechen") }
@@ -1720,7 +1733,11 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 )
                 }
             }
-            if (loading) item { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.size(8.dp)); Text("Lese Dateien …") } }
+            if (loading) item { Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp).clearAndSetSemantics {}, strokeWidth = 2.dp)
+                Spacer(Modifier.size(8.dp))
+                Text("Lese Dateien …", modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+            } }
             if (docs.isNotEmpty()) {
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1729,7 +1746,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                                 selected = false, onClick = { vm.removeDoc(d) },
                                 label = { Text(d.name, maxLines = 1) },
                                 leadingIcon = { Icon(Icons.Outlined.Description, null, Modifier.size(16.dp)) },
-                                trailingIcon = { Icon(Icons.Filled.Close, "Datei „${d.name}“ entfernen", Modifier.size(16.dp)) },
+                                trailingIcon = { Icon(Icons.Filled.Close, I18n.tr("Datei „${d.name}“ entfernen"), Modifier.size(16.dp)) },
                             )
                         }
                     }
@@ -1739,7 +1756,10 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 SceneRow(
                     index = index, scene = scene, count = scenes.size, enabled = !busy,
                     onCaption = { vm.setCaption(scene.id, it) },
-                    onMove = { vm.moveScene(index, it) },
+                    onMove = {
+                        vm.moveScene(index, it)
+                        view.a11yAnnounce("Szene jetzt an Position ${index + it + 1} von ${scenes.size}")
+                    },
                     onRemove = { vm.removeScene(scene.id) },
                 )
             }
@@ -1765,7 +1785,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                         AutoMusicRow(autoMusic, enabled = !busy) { vm.autoMusic.value = it }
                         if (ideaStatus != null && directing) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(Modifier.size(18.dp).clearAndSetSemantics {}, strokeWidth = 2.dp)
                                 Spacer(Modifier.size(8.dp))
                                 Text(ideaStatus ?: "", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                                 OutlinedButton(onClick = vm::cancelIdea) { Text("Abbrechen") }
@@ -1785,13 +1805,19 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                     Text("Wo soll das Video laufen?", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PromoPlatform.entries.forEach { p ->
-                            FilterChip(selected = p == platform, onClick = { vm.choosePlatform(if (p == platform) null else p) }, label = { Text(p.label) }, enabled = !busy)
+                            FilterChip(
+                                selected = p == platform, onClick = { vm.choosePlatform(if (p == platform) null else p) }, label = { Text(p.label) }, enabled = !busy,
+                                modifier = Modifier.a11yLabel(I18n.tr("Plattform") + ": " + I18n.tr(p.label)),
+                            )
                         }
                     }
                     Text("Format", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PromoFormat.entries.forEach { f ->
-                            FilterChip(selected = f == format, onClick = { vm.chooseFormat(f) }, label = { Text(f.label) }, enabled = !busy)
+                            FilterChip(
+                                selected = f == format, onClick = { vm.chooseFormat(f) }, label = { Text(f.label) }, enabled = !busy,
+                                modifier = Modifier.a11yLabel(I18n.tr("Format") + ": " + I18n.tr(f.label)),
+                            )
                         }
                     }
                     platform?.let { p ->
@@ -1842,14 +1868,16 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                     Text("Farbe (Abschluss-Karte, Farbverlauf, farbiges Band)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PROMO_COLORS.forEachIndexed { i, (name, top, bottom) ->
+                            val colorName = I18n.tr("Farbe $name")
                             Box(
                                 Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
                                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(top), androidx.compose.ui.graphics.Color(bottom))))
                                     .border(if (i == endColor) 3.dp else 1.dp, if (i == endColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                                    .clickable { vm.endColor.value = i; vm.result.value = null }
-                                    .semantics { contentDescription = "Farbe $name" + if (i == endColor) ", ausgewählt" else "" }
+                                    // TalkBack: Farbname, Auswahlfeld und „ausgewählt“ in der App-Sprache
+                                    .selectable(selected = i == endColor, role = Role.RadioButton) { vm.endColor.value = i; vm.result.value = null }
+                                    .semantics { contentDescription = colorName }
                             )
                         }
                     }
@@ -1860,7 +1888,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { PromoHeading("5. Abschluss-Karte") }
-                    Switch(checked = endOn, onCheckedChange = { vm.endCardOn.value = it }, modifier = Modifier.semantics { contentDescription = "Abschluss-Karte zeigen" })
+                    Switch(checked = endOn, onCheckedChange = { vm.endCardOn.value = it }, modifier = Modifier.a11yLabel("Abschluss-Karte zeigen"))
                 }
             }
             if (endOn) {
@@ -1909,7 +1937,12 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
             }
 
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Ganze Zeile antippbar – TalkBack liest Name, Erklärung und an/aus zusammen
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                        .toggleable(value = safeMode, enabled = !busy, role = Role.Switch, onValueChange = { vm.safeMode.value = it }),
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text("Schonender Modus", style = MaterialTheme.typography.labelLarge)
                         Text(
@@ -1917,10 +1950,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
-                        checked = safeMode, onCheckedChange = { vm.safeMode.value = it }, enabled = !busy,
-                        modifier = Modifier.semantics { contentDescription = "Schonender Modus" },
-                    )
+                    Switch(checked = safeMode, onCheckedChange = null, enabled = !busy)
                 }
             }
 
@@ -1949,7 +1979,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                     )
                 }
                 progress?.let {
-                    LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                    LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).a11yLabel("Video wird erstellt …"))
                     Text(
                         "Bitte die App geöffnet lassen – Clips brauchen etwas länger.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1961,7 +1991,7 @@ fun PromoVideoScreen(vm: PromoVideoViewModel, onBack: () -> Unit, modifier: Modi
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Werbevideo bereit (${file.length() / 1024} KB)", style = MaterialTheme.typography.titleMedium)
+                            Text("Werbevideo bereit (${file.length() / 1024} KB)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -2013,23 +2043,32 @@ private fun PromoHeading(text: String) {
 @Composable
 private fun <T> StyleChips(label: String, options: List<T>, selected: T, name: (T) -> String, enabled: Boolean, onSelect: (T) -> Unit) {
     Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+    // TalkBack: „Übergang: Schieben“ statt nur „Schieben“ – sonst ist unklar, wozu die Auswahl gehört
+    val group = I18n.tr(label).substringBefore(" (")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { o ->
-            FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(name(o)) }, enabled = enabled)
+            FilterChip(
+                selected = o == selected, onClick = { onSelect(o) }, label = { Text(name(o)) }, enabled = enabled,
+                modifier = Modifier.a11yLabel(group + ": " + I18n.tr(name(o))),
+            )
         }
     }
 }
 
 @Composable
 private fun SecondsSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    // TalkBack: Regler mit Namen und Sekunden vorlesen (statt nur „%“); die Zeile darüber wäre doppelt
+    val shown = "%.1f".format(value)
+    val spokenName = I18n.tr(label)
+    val spokenValue = I18n.tr("$shown Sekunden")
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics {}) {
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             Text("%.1f s".format(value), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
             value = value, onValueChange = { onChange((it * 2).roundToInt() / 2f) }, valueRange = range,
-            modifier = Modifier.semantics { contentDescription = label },
+            modifier = Modifier.semantics { contentDescription = spokenName; stateDescription = spokenValue },
         )
     }
 }
@@ -2053,20 +2092,20 @@ private fun SceneRow(
                 Text("${index + 1}. ${scene.label}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = scene.caption, onValueChange = onCaption,
-                    placeholder = { Text("Einblendung (optional)") },
+                    label = { Text("Einblendung (optional)") },
                     textStyle = MaterialTheme.typography.bodyMedium,
                     maxLines = 2, enabled = enabled, modifier = Modifier.fillMaxWidth(),
                 )
             }
             Column {
                 IconButton(onClick = { onMove(-1) }, enabled = enabled && index > 0, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.KeyboardArrowUp, "Szene ${index + 1} nach oben")
+                    Icon(Icons.Outlined.KeyboardArrowUp, I18n.tr("Szene ${index + 1} nach oben"))
                 }
                 IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Filled.Close, "Szene ${index + 1} entfernen")
+                    Icon(Icons.Filled.Close, I18n.tr("Szene ${index + 1} entfernen"))
                 }
                 IconButton(onClick = { onMove(1) }, enabled = enabled && index < count - 1, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.KeyboardArrowDown, "Szene ${index + 1} nach unten")
+                    Icon(Icons.Outlined.KeyboardArrowDown, I18n.tr("Szene ${index + 1} nach unten"))
                 }
             }
         }

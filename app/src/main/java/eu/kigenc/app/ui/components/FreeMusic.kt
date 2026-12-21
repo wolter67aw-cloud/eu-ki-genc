@@ -419,7 +419,7 @@ fun MusicPicker(
         if (musicName != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Musik: $musicName", style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.weight(1f))
-                IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Musik entfernen") }
+                IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, I18n.tr("Musik entfernen")) }
             }
         }
         credit?.let { MusicCredit(it, copy) }
@@ -441,7 +441,7 @@ fun MusicCredit(credit: String, copy: (String) -> Unit = rememberCopyToClipboard
                 androidx.compose.material3.Text(credit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
             IconButton(onClick = { copy(credit) }) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.ContentCopy, "Musik-Nachweis kopieren")
+                Icon(androidx.compose.material.icons.Icons.Outlined.ContentCopy, I18n.tr("Musik-Nachweis kopieren"))
             }
         }
     }

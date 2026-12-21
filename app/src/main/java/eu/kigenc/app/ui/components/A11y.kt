@@ -1,5 +1,6 @@
 package eu.kigenc.app.ui.components
 
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -19,6 +20,10 @@ fun Modifier.asHeading(): Modifier = this.semantics { heading() }
 /** Bedienungshilfen: gibt einem Element ohne eigenen Text (z. B. Ladeanzeige) eine vorlesbare Beschreibung. */
 fun Modifier.a11yLabel(text: String): Modifier = this.semantics { contentDescription = I18n.tr(text) }
 
+/** Bedienungshilfen: kurze Ansage mit TalkBack (z. B. nach dem Umsortieren). Ohne Screenreader passiert nichts. */
+@Suppress("DEPRECATION")
+fun View.a11yAnnounce(text: String) = announceForAccessibility(I18n.tr(text))
+
 /**
  * Bedienungshilfen: sagt mit TalkBack einmal [message] an, sobald eine laufende Aufgabe ([busy])
  * endet und [finished] gilt – so erfahren blinde Nutzer, dass das Ergebnis da ist.
@@ -30,8 +35,7 @@ fun AnnounceWhenFinished(busy: Boolean, finished: Boolean, message: String) {
     val wasBusy = remember { booleanArrayOf(busy) }
     LaunchedEffect(busy) {
         if (wasBusy[0] && !busy && finished) {
-            @Suppress("DEPRECATION")
-            view.announceForAccessibility(I18n.tr(message))
+            view.a11yAnnounce(message)
         }
         wasBusy[0] = busy
     }

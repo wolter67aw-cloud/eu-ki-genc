@@ -757,7 +757,7 @@ struct PromoVideoView: View {
                             Text(L(d.name)).font(.callout).lineLimit(1)
                             Spacer()
                             Button { docs.removeAll { $0.id == d.id } } label: { Image(systemName: "xmark.circle.fill") }
-                                .accessibilityLabel("Datei „\(d.name)“ entfernen")
+                                .accessibilityLabel(L("Datei „\(d.name)“ entfernen"))
                         }
                         .foregroundStyle(Theme.text)
                     }
@@ -769,7 +769,7 @@ struct PromoVideoView: View {
 
                 heading("2. Plattform & Format")
                 Text(L("Wo soll das Video laufen?")).font(.subheadline)
-                chips(PromoPlatform.allCases, selected: platform, label: { $0.label }) { p in
+                chips("Plattform", PromoPlatform.allCases, selected: platform, label: { $0.label }) { p in
                     platform = platform == p ? nil : p
                     if let p = platform { format = p.format }
                     resultURL = nil
@@ -834,14 +834,14 @@ struct PromoVideoView: View {
                 }
 
                 heading("6. Länge & Musik")
-                HStack { Text("Sekunden pro Foto/Seite: \(String(format: "%.1f", photoSeconds))"); Slider(value: $photoSeconds, in: 1.5...5, step: 0.5) }
+                secondsSlider("Sekunden pro Foto/Seite", $photoSeconds, 1.5...5)
                     .onChange(of: photoSeconds) { _, _ in clearSceneSeconds() }
                 if scenes.contains(where: { $0.seconds > 0 }) {
                     Text(L("Die KI hat jeder Szene eine eigene Länge gegeben. Der Regler setzt alle wieder gleich."))
                         .font(.caption).foregroundStyle(Theme.secondaryText)
                 }
                 if scenes.contains(where: { if case .clip = $0.kind { return true } else { return false } }) {
-                    HStack { Text("Höchstens Sekunden pro Clip: \(String(format: "%.1f", clipSeconds))"); Slider(value: $clipSeconds, in: 2...10, step: 0.5) }
+                    secondsSlider("Höchstens Sekunden pro Clip", $clipSeconds, 2...10)
                     Text(L("Von jedem Clip wird der Anfang verwendet (ohne Originalton).")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
                 HStack {
@@ -881,16 +881,18 @@ struct PromoVideoView: View {
                 ) { Task { await create() } }
                 .disabled(scenes.isEmpty || busy)
                 if let progress {
-                    ProgressView(value: progress)
+                    ProgressView(value: progress).accessibilityLabel(L("Video wird erstellt …"))
                     Text(L("Bitte die App geöffnet lassen – Clips brauchen etwas länger.")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
                 if let info { Text(L(info)).font(.callout).foregroundStyle(Theme.cyan) }
                 if let error { ErrorCard(message: error) }
                 if let resultURL {
+                    heading("Werbevideo bereit")
                     VideoPlayer(player: AVPlayer(url: resultURL))
                         .aspectRatio(format.size.width / format.size.height, contentMode: .fit)
                         .frame(maxHeight: 420)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .accessibilityLabel(L("Erstelltes Werbevideo"))
                     HStack {
                         ShareLink(item: resultURL) { Label(L("Teilen"), systemImage: "square.and.arrow.up") }
                         Spacer()
@@ -904,6 +906,8 @@ struct PromoVideoView: View {
             }
             .padding()
         }
+        // VoiceOver: Fortschritt der KI, Hinweise und Fehler ansagen, auch wenn sie weiter unten erscheinen
+        .announceChanges(ideaStatus, info, error)
         .onChange(of: picks) { _, items in
             guard !items.isEmpty else { return }
             Task { await loadPicks(items) }
@@ -1146,7 +1150,8 @@ struct PromoVideoView: View {
     }
 
     /// Auswahl als Kapseln (seitlich scrollbar), ausgewählte farbig.
-    private func chips<T: Hashable>(_ options: [T], selected: T?, label: @escaping (T) -> String, onTap: @escaping (T) -> Void) -> some View {
+    /// VoiceOver liest „Übergang: Schieben“ statt nur „Schieben“ ([group] = wozu die Auswahl gehört).
+    private func chips<T: Hashable>(_ group: String, _ options: [T], selected: T?, label: @escaping (T) -> String, onTap: @escaping (T) -> Void) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(options, id: \.self) { o in
@@ -1157,6 +1162,7 @@ struct PromoVideoView: View {
                             .foregroundStyle(o == selected ? Theme.onAccent : Theme.text)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(L(group)): \(L(label(o)))")
                     .accessibilityAddTraits(o == selected ? .isSelected : [])
                 }
             }
@@ -1167,7 +1173,7 @@ struct PromoVideoView: View {
     private func styleRow<T: Hashable>(_ title: String, _ options: [T], selected: T, label: @escaping (T) -> String, onTap: @escaping (T) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L(title)).font(.subheadline)
-            chips(options, selected: selected, label: label) { onTap($0); resultURL = nil }
+            chips(title, options, selected: selected, label: label) { onTap($0); resultURL = nil }
         }
     }
 
@@ -1300,6 +1306,17 @@ struct PromoVideoView: View {
         Text(L(text)).font(.headline).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
     }
 
+    /// Regler in halben Sekunden; VoiceOver liest Name und Sekunden statt nur „Prozent“.
+    private func secondsSlider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
+        let shown = String(format: "%.1f", value.wrappedValue)
+        return HStack {
+            Text(L(title) + ": " + shown).accessibilityHidden(true)
+            Slider(value: value, in: range, step: 0.5)
+                .accessibilityLabel(L(title))
+                .accessibilityValue(L("\(shown) Sekunden"))
+        }
+    }
+
     @ViewBuilder
     private func sceneRow(_ index: Int, _ scene: PromoScene) -> some View {
         HStack(alignment: .center, spacing: 10) {
@@ -1320,14 +1337,15 @@ struct PromoVideoView: View {
                 ), axis: .vertical)
                 .lineLimit(1...2)
                 .padding(8).background(Theme.cardHigh, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityLabel(L("Einblendung für Szene \(index + 1)"))
             }
             VStack(spacing: 6) {
                 Button { move(index, -1) } label: { Image(systemName: "chevron.up") }.disabled(index == 0)
-                    .accessibilityLabel("Szene \(index + 1) nach oben")
+                    .accessibilityLabel(L("Szene \(index + 1) nach oben"))
                 Button { scenes.removeAll { $0.id == scene.id }; resultURL = nil } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel("Szene \(index + 1) entfernen")
+                    .accessibilityLabel(L("Szene \(index + 1) entfernen"))
                 Button { move(index, 1) } label: { Image(systemName: "chevron.down") }.disabled(index == scenes.count - 1)
-                    .accessibilityLabel("Szene \(index + 1) nach unten")
+                    .accessibilityLabel(L("Szene \(index + 1) nach unten"))
             }
             .buttonStyle(.borderless)
             .disabled(busy)
@@ -1339,6 +1357,7 @@ struct PromoVideoView: View {
         let t = index + delta
         guard scenes.indices.contains(index), scenes.indices.contains(t) else { return }
         scenes.swapAt(index, t)
+        A11y.announce("Szene jetzt an Position \(t + 1) von \(scenes.count)")
     }
 
     private static func thumb(_ img: UIImage) -> UIImage { img.scaled(maxSide: 200) }
@@ -1367,6 +1386,7 @@ struct PromoVideoView: View {
         }
         if skipped > 0 { error = "Höchstens \(PromoRenderer.maxScenes) Szenen – \(skipped) nicht übernommen." }
         resultURL = nil
+        announceLoaded()
     }
 
     @MainActor
@@ -1409,6 +1429,13 @@ struct PromoVideoView: View {
         }
         if !problems.isEmpty { error = problems.joined(separator: "\n") }
         resultURL = nil
+        announceLoaded()
+    }
+
+    /// VoiceOver: Bescheid geben, dass die gewählten Dateien da sind (Fehler werden gesondert angesagt).
+    private func announceLoaded() {
+        guard error == nil, !(scenes.isEmpty && docs.isEmpty) else { return }
+        A11y.announce("Dateien gelesen – Szenen im Video: \(scenes.count)")
     }
 
     @MainActor
@@ -1502,6 +1529,8 @@ struct PromoVideoView: View {
             } else {
                 resultURL = video
             }
+            // Bei einem Hinweis (z. B. „Video ohne Ton erstellt“) wird dieser statt der Fertig-Meldung angesagt
+            if info == nil { A11y.announce("Werbevideo fertig – Abspielen, Speichern und Teilen unten") }
         } catch {
             ErrorLog.report(error, context: "Werbevideo")
             self.error = "Werbevideo konnte nicht erstellt werden: \(friendly(error))"

@@ -30,19 +30,23 @@ struct SettingsView: View {
                         Text(L("✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du deinen eigenen verwenden."))
                             .font(.callout).foregroundStyle(Theme.cyan)
                     }
-                    SecureField(!settings.apiKey.isEmpty ? "•••••••• (gespeichert)" : "Eigenen Mistral-API-Schlüssel einfügen", text: $keyInput)
+                    SecureField(L(!settings.apiKey.isEmpty ? "•••••••• (gespeichert)" : "Eigenen Mistral-API-Schlüssel einfügen"), text: $keyInput)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityLabel(L(!settings.apiKey.isEmpty ? "Mistral-API-Schlüssel, bereits gespeichert" : "Eigenen Mistral-API-Schlüssel einfügen"))
                     HStack {
                         Button(L("Speichern")) { settings.apiKey = keyInput; keyInput = ""; Task { await test() } }
                             .disabled(keyInput.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .accessibilityLabel(L("Mistral-Schlüssel speichern"))
                         Spacer()
                         Button { Task { await test() } } label: { HStack { if testing { ProgressView() }; Text(L("Testen")) } }
                             .disabled(!settings.hasKey || testing)
+                            .accessibilityLabel(L("Mistral-Schlüssel testen"))
+                            .accessibilityValue(testing ? L("läuft …") : "")
                     }
                     if let testStatus { Text(L(testStatus)).font(.caption).foregroundStyle(testStatus.hasPrefix("✅") ? .green : .orange) }
                     Link(L("Kostenlosen Schlüssel holen (console.mistral.ai)"), destination: URL(string: "https://console.mistral.ai/api-keys")!).font(.callout)
                     if !settings.apiKey.isEmpty { Button(L("Schlüssel entfernen"), role: .destructive) { settings.apiKey = "" } }
-                } header: { Text(L("Mistral AI")) } footer: { Text(L("Der Schlüssel wird nur im iOS-Schlüsselbund dieses Geräts gespeichert.")) }
+                } header: { sectionTitle("Mistral AI") } footer: { Text(L("Der Schlüssel wird nur im iOS-Schlüsselbund dieses Geräts gespeichert.")) }
                 .listRowBackground(Theme.card)
 
                 Section {
@@ -52,19 +56,19 @@ struct SettingsView: View {
                     } label: {
                         Label(L("App-Sprache"), systemImage: "globe")
                     }
-                } header: { Text(L("App-Sprache") + " · Language") } footer: { Text(L("Gilt für die ganze App und die Antworten der KI.")) }
+                } header: { Text(L("App-Sprache") + " · Language").accessibilityAddTraits(.isHeader) } footer: { Text(L("Gilt für die ganze App und die Antworten der KI.")) }
                 .listRowBackground(Theme.card)
 
                 Section {
                     DesignPicker(selected: $settings.design)
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                } header: { Text(L("Design")) } footer: { Text(L("Wähle eine Oberfläche – wie die Skins eines Synthesizers. Die Änderung gilt sofort.")) }
+                } header: { sectionTitle("Design") } footer: { Text(L("Wähle eine Oberfläche – wie die Skins eines Synthesizers. Die Änderung gilt sofort.")) }
                 .listRowBackground(Theme.card)
 
                 Section {
                     AppIconPicker()
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                } header: { Text(L("App-Symbol")) } footer: { Text(L("Symbol auf dem Home-Bildschirm. iOS bestätigt den Wechsel kurz mit einer Meldung.")) }
+                } header: { sectionTitle("App-Symbol") } footer: { Text(L("Symbol auf dem Home-Bildschirm. iOS bestätigt den Wechsel kurz mit einer Meldung.")) }
                 .listRowBackground(Theme.card)
 
                 Section {
@@ -74,18 +78,18 @@ struct SettingsView: View {
                         Label(L("Schriftgröße"), systemImage: "textformat.size")
                     }
                     .pickerStyle(.segmented)
-                    .accessibilityLabel("Schriftgröße")
+                    .accessibilityLabel(L("Schriftgröße"))
                     Text(L("So sieht Text in der App aus."))
                         .font(.body)
                         .foregroundStyle(.secondary)
-                } header: { Text(L("Schriftgröße")) } footer: { Text(L("Gilt zusätzlich zur Textgröße in den iOS-Einstellungen (Anzeige & Helligkeit).")) }
+                } header: { sectionTitle("Schriftgröße") } footer: { Text(L("Gilt zusätzlich zur Textgröße in den iOS-Einstellungen (Anzeige & Helligkeit).")) }
                 .listRowBackground(Theme.card)
 
-                Section(L("Modelle")) {
+                Section {
                     Picker(L("Chat"), selection: $settings.chatModel) { ForEach(models(AppSettings.defaultChatModels, settings.chatModel), id: \.self) { Text(L($0)) } }
                     Picker(L("Code"), selection: $settings.codeModel) { ForEach(models(AppSettings.defaultCodeModels, settings.codeModel), id: \.self) { Text(L($0)) } }
                     Toggle(L("Antworten automatisch vorlesen"), isOn: $settings.autoSpeak)
-                }
+                } header: { sectionTitle("Modelle") }
                 .listRowBackground(Theme.card)
 
                 Section {
@@ -96,9 +100,9 @@ struct SettingsView: View {
                     NavigationLink {
                         MemoryView()
                     } label: {
-                        LabeledContent(L("Gemerktes ansehen"), value: memory.facts.isEmpty ? "leer" : "\(memory.facts.count)")
+                        LabeledContent(L("Gemerktes ansehen"), value: memory.facts.isEmpty ? L("leer") : "\(memory.facts.count)")
                     }
-                } header: { Text(L("Gedächtnis")) } footer: {
+                } header: { sectionTitle("Gedächtnis") } footer: {
                     Text(L("Die KI kennt in jedem Chat, was sie sich über dich gemerkt hat – z. B. nach „Merk dir, dass …“. Gespeichert nur auf diesem Gerät, bei Anfragen an Mistral mitgeschickt. Keine sensiblen Angaben beim automatischen Lernen."))
                 }
                 .listRowBackground(Theme.card)
@@ -116,7 +120,7 @@ struct SettingsView: View {
                         }
                         if let e = music.error { Text(L(e)).font(.caption).foregroundStyle(.orange) }
                     }
-                } header: { Text(L("Musik beim Start")) } footer: {
+                } header: { sectionTitle("Musik beim Start") } footer: {
                     Text(L("Beim Öffnen der App läuft eine 30-Sekunden-Hörprobe der aktuellen Nr. 1 (Deezer) – nicht bei Lautlos-Schalter und nicht, wenn schon Musik läuft. Dazu verbindet sich die App mit Deezer."))
                 }
                 .listRowBackground(Theme.card)
@@ -128,21 +132,23 @@ struct SettingsView: View {
                         Text(L("✓ Test-Schlüssel aktiv – in der Testversion ist bereits ein Black-Forest-Labs-Schlüssel hinterlegt. Du musst nichts eintragen."))
                             .font(.caption).foregroundStyle(Theme.cyan)
                     }
-                    SecureField(settings.hasOwnBflKey ? "•••••••• (gespeichert)" : "Black-Forest-Labs-Schlüssel (optional)", text: $bflInput)
+                    SecureField(L(settings.hasOwnBflKey ? "•••••••• (gespeichert)" : "Black-Forest-Labs-Schlüssel (optional)"), text: $bflInput)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityLabel(L(settings.hasOwnBflKey ? "Black-Forest-Labs-Schlüssel, bereits gespeichert" : "Black-Forest-Labs-Schlüssel (optional)"))
                     HStack {
                         Button(L("Speichern")) { settings.bflKey = bflInput; bflInput = "" }.disabled(bflInput.isEmpty)
+                            .accessibilityLabel(L("Black-Forest-Labs-Schlüssel speichern"))
                         Spacer()
-                        if settings.hasOwnBflKey { Button(L("Entfernen"), role: .destructive) { settings.bflKey = "" } }
+                        if settings.hasOwnBflKey { Button(L("Entfernen"), role: .destructive) { settings.bflKey = "" }.accessibilityLabel(L("Black-Forest-Labs-Schlüssel entfernen")) }
                     }
                     Link(L("Schlüssel holen (dashboard.bfl.ai)"), destination: URL(string: "https://dashboard.bfl.ai")!).font(.callout)
-                } header: { Text(L("Bilder")) } footer: { Text(L("Mit Black-Forest-Labs-Schlüssel werden Fotos gesichtstreu bearbeitet (FLUX Kontext).")) }
+                } header: { sectionTitle("Bilder") } footer: { Text(L("Mit Black-Forest-Labs-Schlüssel werden Fotos gesichtstreu bearbeitet (FLUX Kontext).")) }
                 .listRowBackground(Theme.card)
 
                 if Beta.isBeta {
-                    Section(L("Testversion")) {
+                    Section {
                         LabeledContent(L("Gültig bis"), value: Beta.expiryText)
-                        LabeledContent(L("Verbleibend"), value: "\(Beta.daysLeft) Tage")
+                        LabeledContent(L("Verbleibend"), value: L("\(Beta.daysLeft) Tage"))
                         if let c = Beta.storedCode {
                             LabeledContent(L("Zugangscode"), value: c)
                         } else if Beta.autoKeyAvailable && Beta.sharedKey != nil {
@@ -172,17 +178,17 @@ struct SettingsView: View {
                         }
                         ShareLink(item: feedbackText) { Label(L("Feedback senden"), systemImage: "paperplane") }
                         Text(L("Updates kommen automatisch über die TestFlight-App.")).font(.caption).foregroundStyle(Theme.secondaryText)
-                    }
+                    } header: { sectionTitle("Testversion") }
                     .listRowBackground(Theme.card)
                 }
 
-                Section(L("Hilfe & Daten")) {
+                Section {
                     Button { showLog = true } label: { Label(L("Fehlerprotokoll"), systemImage: "ladybug") }
                     Link(destination: URL(string: "https://github.com/wolter67aw-cloud/eu-ki-genc/blob/main/docs/datenschutz.md")!) { Label(L("Datenschutz"), systemImage: "hand.raised") }
                     Button { showRevoke = true } label: { Label(L("Zustimmung zur KI-Nutzung widerrufen"), systemImage: "lock.shield") }
                     Button { settings.onboardingDone = false } label: { Label(L("Einführung erneut zeigen (beim nächsten Start)"), systemImage: "questionmark.circle") }
                     Button(role: .destructive) { confirmDelete = true } label: { Label(L("Alle Chats & Ergebnisse löschen"), systemImage: "trash") }
-                }
+                } header: { sectionTitle("Hilfe & Daten") }
                 .listRowBackground(Theme.card)
 
                 Section {
@@ -193,6 +199,8 @@ struct SettingsView: View {
                 .listRowBackground(Theme.card)
             }
             .clearListBackground()
+            // VoiceOver: Ergebnis von „Testen“ bzw. „Code einlösen“ ansagen
+            .announceChanges(testStatus, music.error, codeError)
             .navigationTitle(L("Optionen"))
             .confirmationDialog(L("Wirklich alle Chats, Aufgaben und Ergebnisse löschen?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(L("Löschen"), role: .destructive) {
@@ -213,6 +221,11 @@ struct SettingsView: View {
         }
     }
 
+    /// Abschnittstitel – als Überschrift markiert, damit VoiceOver von Abschnitt zu Abschnitt springen kann.
+    private func sectionTitle(_ text: String) -> some View {
+        Text(L(text)).accessibilityAddTraits(.isHeader)
+    }
+
     private var feedbackText: String {
         "Feedback zu KI-GenC (iOS \(version), Code \(Beta.storedCode ?? "-")):\n\n"
     }
@@ -226,6 +239,7 @@ struct SettingsView: View {
     @MainActor
     private func test() async {
         testing = true
+        testStatus = nil   // damit auch ein gleiches Ergebnis erneut angesagt wird
         defer { testing = false }
         do {
             let models = try await MistralClient.shared.listModels(key: settings.key)
@@ -244,7 +258,7 @@ struct LogView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(text.isEmpty ? "Keine Fehler protokolliert. 🎉" : text)
+                Text(text.isEmpty ? L("Keine Fehler protokolliert. 🎉") : text)
                     .font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding()
             }
@@ -253,7 +267,7 @@ struct LogView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(L("Fertig")) { dismiss() } }
-                ToolbarItem(placement: .topBarLeading) { ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }.disabled(text.isEmpty) }
+                ToolbarItem(placement: .topBarLeading) { ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }.disabled(text.isEmpty).accessibilityLabel(L("Fehlerprotokoll teilen")) }
                 ToolbarItem(placement: .destructiveAction) { Button(L("Leeren")) { ErrorLog.clear(); text = "" } }
             }
         }
@@ -280,6 +294,7 @@ struct MemoryView: View {
                 if memory.facts.isEmpty { Text(L("Noch nichts gemerkt.")).foregroundStyle(Theme.secondaryText) }
                 ForEach(memory.facts) { f in
                     Button { editing = f; editText = f.text } label: { Text(L(f.text)).foregroundStyle(Theme.text) }
+                        .accessibilityHint(L("Bearbeiten"))
                 }
                 .onDelete { idx in idx.map { memory.facts[$0].id }.forEach(memory.delete) }
             }
