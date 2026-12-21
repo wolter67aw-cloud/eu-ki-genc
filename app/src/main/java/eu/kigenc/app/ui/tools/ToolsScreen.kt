@@ -4,11 +4,33 @@ package eu.kigenc.app.ui.tools
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.style.TextOverflow
+import eu.kigenc.app.i18n.I18n
+import eu.kigenc.app.ui.components.Hue
+import eu.kigenc.app.ui.components.IconTile
+import eu.kigenc.app.ui.components.SectionLabel
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,6 +92,7 @@ fun ToolsScreen(
     request: Tool? = null,
     onRequestHandled: () -> Unit = {},
     onOpenCode: () -> Unit = {},
+    onOpenStudio: () -> Unit = {},
     ideaRequest: eu.kigenc.app.data.IdeaKind? = null,
     onIdeaRequestHandled: () -> Unit = {},
     focusNewTask: Boolean = false,
@@ -88,7 +111,7 @@ fun ToolsScreen(
     val back = { current = null }
 
     when (current) {
-        null -> ToolsHub(modifier) {
+        null -> ToolsHub(modifier, onOpenStudio) {
             if (it == Tool.CODE) {
                 onOpenCode()
             } else {
@@ -131,51 +154,103 @@ fun ToolsScreen(
     }
 }
 
+/** Eintrag der Werkzeuge-Übersicht. */
+private class HubEntry(val title: String, val subtitle: String, val icon: ImageVector, val hue: Hue, val open: () -> Unit)
+
+private fun Tool.hue(): Hue = when (this) {
+    Tool.CODE -> Hue.TEAL
+    Tool.IDEAS, Tool.MUSIC_KIT -> Hue.AMBER
+    Tool.PHOTO -> Hue.PINK
+    Tool.VIDEO_ANALYSIS, Tool.DATA -> Hue.BLUE
+    Tool.VIDEO_CREATE, Tool.TASKS -> Hue.VIOLET
+    Tool.PROMO_VIDEO -> Hue.ORANGE
+    Tool.TRANSCRIBE, Tool.RESEARCH -> Hue.GREEN
+    Tool.RESULTS -> Hue.CYAN
+}
+
+/**
+ * Übersicht im neuen Design: Suchfeld, darunter kompakte farbige Kacheln in wenigen Gruppen.
+ * „Studio“ und „Code“ stehen hier ganz oben (früher eigene Tabs in der Navigationsleiste).
+ */
 @Composable
-private fun ToolsHub(modifier: Modifier, onOpen: (Tool) -> Unit) {
+private fun ToolsHub(modifier: Modifier, onOpenStudio: () -> Unit, onOpen: (Tool) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    fun entry(t: Tool) = HubEntry(t.title, t.subtitle, t.icon, t.hue()) { onOpen(t) }
+    val studio = HubEntry(
+        "Studio: Texte & Bilder", "Texte, E-Mails, Berichte, Übersetzungen und Bilder erzeugen – mit Vorlagen.",
+        Icons.Outlined.AutoAwesome, Hue.CYAN, onOpenStudio,
+    )
+    val groups = listOf(
+        "Erstellen" to listOf(studio, entry(Tool.CODE)),
+        "Bild, Video & Ton" to listOf(Tool.PHOTO, Tool.PROMO_VIDEO, Tool.VIDEO_CREATE, Tool.VIDEO_ANALYSIS, Tool.MUSIC_KIT, Tool.TRANSCRIBE).map(::entry),
+        "Analyse & Alltag" to listOf(Tool.DATA, Tool.RESEARCH, Tool.TASKS, Tool.IDEAS).map(::entry),
+        "Verlauf" to listOf(entry(Tool.RESULTS)),
+    )
+    val q = query.trim()
+    val shown = if (q.isEmpty()) groups else listOf(
+        "Treffer" to groups.flatMap { it.second }.filter {
+            I18n.tr(it.title).contains(q, ignoreCase = true) || I18n.tr(it.subtitle).contains(q, ignoreCase = true) ||
+                it.title.contains(q, ignoreCase = true)
+        }
+    )
     Scaffold(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text("Werkzeuge", fontWeight = FontWeight.SemiBold) }) }
     ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Tool.entries.groupBy { it.group }.forEach { (group, tools) ->
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Hochkant 2 Spalten, quer/Tablet bis zu 4
+            val cols = ((maxWidth - 24.dp) / 180.dp).toInt().coerceIn(2, 4)
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
                 item {
-                    Text(
-                        group, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp).asHeading()
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it },
+                        placeholder = { Text("Werkzeug suchen …") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, I18n.tr("Suche leeren")) }
+                        },
+                        singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                tools.forEach { t ->
-                    item {
-                        ListItem(
-                            leadingContent = {
-                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(t.icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    }
-                                }
-                            },
-                            headlineContent = { Text(t.title, fontWeight = FontWeight.Medium) },
-                            supportingContent = { Text(t.subtitle) },
-                            trailingContent = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
-                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.clickable { onOpen(t) }
-                        )
+                shown.forEach { (group, entries) ->
+                    item { SectionLabel(group, Modifier.padding(top = 10.dp)) }
+                    if (entries.isEmpty()) {
+                        item { Text("Nichts gefunden.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    entries.chunked(cols).forEach { row ->
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                                row.forEach { e -> HubCard(e, Modifier.weight(1f).fillMaxHeight()) }
+                                // Einzelner Eintrag einer Gruppe (z. B. „Gespeicherte Ergebnisse“) nutzt die ganze Breite
+                                if (entries.size > 1) repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
             }
-            item {
-                Text(
-                    "Texte schreiben, E-Mails, Berichte, Übersetzen, Inhaltsanalyse, Lernhilfe und Bilder erzeugen findest du im Tab „Studio“, " +
-                        "Programmieren und Automatisierungen im Tab „Code“.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp)
-                )
-            }
+        }
+    }
+}
+
+@Composable
+private fun HubCard(e: HubEntry, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = e.open, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = modifier,
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(e.icon, e.hue, 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                e.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -47,7 +47,9 @@ class HomeActivity : ComponentActivity() {
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val dynamic = settings?.dynamicColor == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            val lightDesign = !eu.kigenc.app.ui.theme.designById(settings?.design).dark
+            // Bei „Automatisch“ folgt das Design der Hell/Dunkel-Einstellung des Geräts
+            val designId = settings?.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme())
+            val lightDesign = !eu.kigenc.app.ui.theme.designById(designId).dark
             LaunchedEffect(dynamic, lightDesign) {
                 if (dynamic) {
                     enableEdgeToEdge()
@@ -65,7 +67,7 @@ class HomeActivity : ComponentActivity() {
                     )
                 }
             }
-            KiTheme(dynamicColor = settings?.dynamicColor ?: false, designId = settings?.design, textSize = settings?.textSize ?: 0) {
+            KiTheme(dynamicColor = settings?.dynamicColor ?: false, designId = designId, textSize = settings?.textSize ?: 0) {
                 AppBackground {
                     BetaGate {
                     MainScreen(

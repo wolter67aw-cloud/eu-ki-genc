@@ -30,6 +30,11 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     /** Gewähltes App-Design (siehe ui/theme/Theme.kt → DESIGNS). */
     val design: String = "original",
+    /** „auto“ = Design folgt Hell/Dunkel des Geräts ([designLight]/[designDark]); sonst gilt [design]. */
+    val appearance: String = "manual",
+    /** Zuletzt gewähltes dunkles bzw. helles Design – für den Umschalter Hell/Dunkel/Automatisch. */
+    val designDark: String = "original",
+    val designLight: String = "hell",
     val imageAgentId: String? = null,
     val cachedModels: List<String> = emptyList(),
     val imageProvider: String = IMAGE_AUTO,
@@ -50,6 +55,10 @@ data class AppSettings(
     /** Schriftgröße in der App (Stufe 0–3, siehe ui/theme/Theme.kt → TEXT_SIZES), zusätzlich zur Geräteeinstellung. */
     val textSize: Int = 0,
 ) {
+    /** Wirksames Design: bei „Automatisch“ das helle oder dunkle Design, je nach Einstellung des Geräts. */
+    fun effectiveDesign(systemDark: Boolean): String =
+        if (appearance == "auto") (if (systemDark) designDark else designLight) else design
+
     val hasKey: Boolean get() = apiKey.isNotBlank()
     /** true, wenn der gemeinsame Schlüssel der Testversion genutzt wird. */
     val usesTestKey: Boolean get() = ownApiKey.isBlank() && apiKey.isNotBlank()
@@ -81,6 +90,9 @@ class SettingsRepository(private val context: Context) {
         val AUTO_INSTALL = booleanPreferencesKey("auto_install")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val DESIGN = stringPreferencesKey("design")
+        val APPEARANCE = stringPreferencesKey("appearance")
+        val DESIGN_DARK = stringPreferencesKey("design_dark")
+        val DESIGN_LIGHT = stringPreferencesKey("design_light")
         val IMAGE_AGENT = stringPreferencesKey("image_agent_id")
         val MODELS = stringPreferencesKey("cached_models")
         val IMAGE_PROVIDER = stringPreferencesKey("image_provider")
@@ -110,6 +122,9 @@ class SettingsRepository(private val context: Context) {
             autoInstall = p[Keys.AUTO_INSTALL] ?: true,
             dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
             design = p[Keys.DESIGN] ?: "original",
+            appearance = p[Keys.APPEARANCE] ?: "manual",
+            designDark = p[Keys.DESIGN_DARK] ?: "original",
+            designLight = p[Keys.DESIGN_LIGHT] ?: "hell",
             imageAgentId = p[Keys.IMAGE_AGENT],
             cachedModels = p[Keys.MODELS]?.split('\n')?.filter { it.isNotBlank() }.orEmpty(),
             imageProvider = p[Keys.IMAGE_PROVIDER] ?: AppSettings.IMAGE_AUTO,
@@ -140,6 +155,26 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoInstall(v: Boolean) = context.dataStore.edit { it[Keys.AUTO_INSTALL] = v }
     suspend fun setDynamicColor(v: Boolean) = context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v }
     suspend fun setDesign(id: String) = context.dataStore.edit { it[Keys.DESIGN] = id }
+
+    /** Design in der Design-Auswahl gewählt: gilt sofort (beendet „Automatisch“) und wird als helles bzw. dunkles Design gemerkt. */
+    suspend fun chooseDesign(id: String, dark: Boolean) = context.dataStore.edit {
+        it[Keys.DESIGN] = id
+        it[if (dark) Keys.DESIGN_DARK else Keys.DESIGN_LIGHT] = id
+        it[Keys.APPEARANCE] = "manual"
+    }
+
+    /**
+     * Umschalter Hell/Dunkel/Automatisch ([mode] = light, dark, auto). Das gerade aktive Design ([currentId], [currentDark])
+     * wird gemerkt, damit ein späteres Zurückschalten wieder genau dieses Design zeigt.
+     */
+    suspend fun setAppearance(mode: String, currentId: String, currentDark: Boolean) = context.dataStore.edit {
+        it[if (currentDark) Keys.DESIGN_DARK else Keys.DESIGN_LIGHT] = currentId
+        when (mode) {
+            "auto" -> it[Keys.APPEARANCE] = "auto"
+            "light" -> { it[Keys.APPEARANCE] = "manual"; it[Keys.DESIGN] = if (!currentDark) currentId else it[Keys.DESIGN_LIGHT] ?: "hell" }
+            else -> { it[Keys.APPEARANCE] = "manual"; it[Keys.DESIGN] = if (currentDark) currentId else it[Keys.DESIGN_DARK] ?: "original" }
+        }
+    }
 
     suspend fun setImageAgentId(id: String?) = context.dataStore.edit {
         if (id == null) it.remove(Keys.IMAGE_AGENT) else it.set(Keys.IMAGE_AGENT, id)

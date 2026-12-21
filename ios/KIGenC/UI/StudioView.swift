@@ -29,23 +29,30 @@ enum Templates {
 }
 
 struct StudioView: View {
+    var body: some View {
+        NavigationStack {
+            StudioContent()
+                .navigationTitle(L("Studio"))
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Studio ohne eigene Navigation – wird unter „Werkzeuge“ geöffnet.
+struct StudioContent: View {
     @State private var mode = 0
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                Picker(L("Studio"), selection: $mode) {
-                    Text(L("Texte")).tag(0)
-                    Text(L("Bilder")).tag(1)
-                }
-                .pickerStyle(.segmented)
-                .padding()
-                if mode == 0 { TextStudio() } else { ImageStudio() }
+        VStack(spacing: 0) {
+            Picker(L("Studio"), selection: $mode) {
+                Text(L("Texte")).tag(0)
+                Text(L("Bilder")).tag(1)
             }
-            .background(Theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle(L("Studio"))
-            .navigationBarTitleDisplayMode(.inline)
+            .pickerStyle(.segmented)
+            .padding()
+            if mode == 0 { TextStudio() } else { ImageStudio() }
         }
+        .background(Theme.backgroundGradient.ignoresSafeArea())
     }
 }
 

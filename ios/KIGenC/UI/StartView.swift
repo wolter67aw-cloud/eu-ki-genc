@@ -371,7 +371,7 @@ struct StartView: View {
             } message: {
                 Text(L("Leer lassen, um wieder die erste Zeile des Auftrags anzuzeigen."))
             }
-            .navigationTitle(model.category.map { "\($0.emoji) \($0.title)" } ?? "Start")
+            .navigationTitle(model.category.map { "\($0.emoji) \($0.title)" } ?? "KI-GenC")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if model.category != nil {
@@ -384,51 +384,124 @@ struct StartView: View {
 
     private var home: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(Theme.current.symbol ?? "Logo").resizable().scaledToFit().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Was möchtest du machen?")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                    Text(L("Beschreib es in eigenen Worten – oder wähle unten Schritt für Schritt.")).font(.caption).foregroundStyle(Theme.secondaryText)
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Was möchtest du machen?")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(L("Schreib es in eigenen Worten – die KI wählt den passenden Weg.")).font(.subheadline).foregroundStyle(Theme.secondaryText)
             }
             if !settings.hasKey { NeedsKeyView() }
-            HStack(alignment: .bottom) {
+            // Eingabekarte: Wunsch, Mikrofon und „Los“ in einem Feld
+            VStack(alignment: .leading, spacing: 10) {
                 TextField(L("z. B. „Eine freundliche E-Mail an meinen Vermieter, dass die Heizung seit Montag ausgefallen ist“"), text: $model.wish, axis: .vertical)
-                    .lineLimit(3...8)
-                Button {
-                    dictation.toggle { t in model.wish = model.wish.isEmpty ? t : model.wish + " " + t }
-                } label: {
-                    Image(systemName: dictation.listening ? "mic.fill" : "mic").font(.title3).foregroundStyle(dictation.listening ? .red : Theme.cyan)
+                    .lineLimit(2...8)
+                HStack {
+                    Button {
+                        dictation.toggle { t in model.wish = model.wish.isEmpty ? t : model.wish + " " + t }
+                    } label: {
+                        Image(systemName: dictation.listening ? "mic.fill" : "mic").font(.body)
+                            .foregroundStyle(dictation.listening ? Color.red : Theme.text)
+                            .frame(width: 44, height: 44).background(Theme.cardHigh, in: Circle())
+                    }
+                    .accessibilityLabel(L(dictation.listening ? "Spracheingabe beenden" : "Spracheingabe (Mikrofon)"))
+                    Spacer()
+                    Button { model.define(settings: settings) } label: {
+                        HStack(spacing: 6) {
+                            if model.defining { ProgressView().tint(Theme.onAccent) }
+                            Text(L("Los")).bold()
+                            Image(systemName: "arrow.up").accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 18).frame(height: 44)
+                        .background(Theme.accentGradient, in: Capsule())
+                        .foregroundStyle(Theme.onAccent)
+                    }
+                    .disabled(wishEmpty || model.defining)
+                    .opacity(wishEmpty || model.defining ? 0.55 : 1)
+                    .accessibilityValue(model.defining ? L("läuft …") : "")
                 }
-                .accessibilityLabel(dictation.listening ? "Spracheingabe beenden" : "Spracheingabe (Mikrofon)")
             }
-            .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
-            if dictation.listening { Text(dictation.transcript.isEmpty ? "Ich höre zu …" : dictation.transcript).font(.callout).foregroundStyle(Theme.cyan) }
-            GradientButton(title: model.defining ? "Die KI ordnet deinen Wunsch ein …" : "Genau definieren", icon: "sparkles", busy: model.defining) {
-                model.define(settings: settings)
-            }
-            .disabled(model.wish.trimmingCharacters(in: .whitespaces).isEmpty)
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner * 1.25))
+            if dictation.listening { Text(dictation.transcript.isEmpty ? L("Ich höre zu …") : dictation.transcript).font(.callout).foregroundStyle(Theme.cyan) }
+            if model.defining { Text(L("Die KI ordnet deinen Wunsch ein …")).font(.callout).foregroundStyle(Theme.cyan) }
             if let e = model.error { ErrorCard(message: e) }
-            if !model.recent.isEmpty { recentSection }
-            Text(L("Oder Schritt für Schritt")).font(.subheadline.bold()).foregroundStyle(Theme.cyan).padding(.top, 4).accessibilityAddTraits(.isHeader)
-            // Spaltenzahl passt sich der Breite an (hochkant 3, quer mehr)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
-                ForEach(startCategories) { c in
-                    if c.mode == .tool {
-                        NavigationLink { toolView(c) } label: { tile(c) }
-                    } else {
-                        Button { model.choose(c) } label: { tile(c) }
+            // Schnell starten: acht Kategorien als farbige Symbole; alles Weitere steht unter „Werkzeuge“
+            HStack {
+                SectionLabel(title: "Schnell starten")
+                Spacer()
+                Button(L("Alle anzeigen")) { openTab(2) }.font(.subheadline)
+            }
+            .padding(.top, 4)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: 4), spacing: 12) {
+                ForEach(quickStart) { c in
+                    Button { model.choose(c) } label: {
+                        VStack(spacing: 6) {
+                            IconTile(symbol: Self.symbol(c.id), hue: Self.hue(c.id))
+                            Text(L(Self.shortTitle(c))).font(.caption.weight(.medium)).foregroundStyle(Theme.text)
+                                .lineLimit(2).multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                 }
             }
+            if !model.recent.isEmpty { recentSection }
         }
         .padding()
+    }
+
+    private var wishEmpty: Bool { model.wish.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// „Schnell starten“ – die übrigen Kategorien sind Werkzeuge und stehen unter „Werkzeuge“.
+    private var quickStart: [StartCategory] {
+        ["write", "translate", "research", "image", "plan", "learn", "analyze", "code"].compactMap { id in startCategories.first { $0.id == id } }
+    }
+
+    /// Symbol einer Kategorie (neues Design: Liniensymbol im farbigen Feld statt Emoji).
+    static func symbol(_ id: String) -> String {
+        switch id {
+        case "write": return "pencil"
+        case "translate": return "globe"
+        case "analyze": return "chart.bar"
+        case "research": return "magnifyingglass"
+        case "plan": return "calendar"
+        case "learn": return "book"
+        case "code": return "chevron.left.forwardslash.chevron.right"
+        case "image": return "photo"
+        case "photo": return "slider.horizontal.3"
+        case "transcribe": return "waveform"
+        case "ideas": return "lightbulb"
+        case "data": return "tablecells"
+        default: return "sparkles"
+        }
+    }
+
+    /// Kennfarbe einer Kategorie.
+    static func hue(_ id: String) -> TileHue {
+        switch id {
+        case "write": return .cyan
+        case "translate": return .violet
+        case "research", "transcribe": return .green
+        case "image", "photo": return .pink
+        case "plan", "ideas": return .amber
+        case "learn": return .orange
+        case "analyze", "data": return .blue
+        case "code": return .teal
+        default: return .cyan
+        }
+    }
+
+    /// Kurzer Name unter dem Symbol.
+    static func shortTitle(_ c: StartCategory) -> String {
+        switch c.id {
+        case "research": return "Recherche"
+        case "image": return "Bild"
+        case "code": return "Code"
+        default: return c.title
+        }
     }
 
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label(L("Zuletzt genutzt"), systemImage: "clock.arrow.circlepath").font(.subheadline.bold()).foregroundStyle(Theme.cyan).accessibilityAddTraits(.isHeader)
+                SectionLabel(title: "Zuletzt genutzt")
                 Spacer()
                 if model.recent.contains(where: { !$0.isPinned }) {
                     Button(L("Leeren")) { withAnimation { model.clearRecent() } }.font(.caption)
@@ -450,7 +523,7 @@ struct StartView: View {
         return HStack(spacing: 10) {
             Button { model.useRecent(r) } label: {
                 HStack(spacing: 10) {
-                    Text(L(c.emoji)).font(.title3)
+                    IconTile(symbol: Self.symbol(c.id), hue: Self.hue(c.id), size: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         if let name = r.name {
                             Text(L(name)).font(.callout.bold()).foregroundStyle(Theme.text).lineLimit(1)

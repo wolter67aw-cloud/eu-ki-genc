@@ -40,6 +40,12 @@ struct AppDesign: Identifiable, Equatable {
                   primary: Color(hex: 0x22C3F5), secondary: Color(hex: 0x8B5CF6), tertiary: Color(hex: 0x3B7BF2),
                   surface: Color(hex: 0x0F1838), surfaceHigh: Color(hex: 0x162049), bubble: Color(hex: 0x1A3C93),
                   text: Color(hex: 0xE6EAF5), textMuted: Color(hex: 0xA9B3D1), corner: 16),
+        // Helles Gegenstück zum Original – Standard für „Hell“ im Umschalter Hell/Dunkel
+        AppDesign(id: "hell", name: "KI-GenC Hell", tagline: "Hell und freundlich: Weiß mit Blau", dark: false,
+                  background: [Color(hex: 0xF7F8FC), Color(hex: 0xF1F3FA), Color(hex: 0xE9EDF7)],
+                  primary: Color(hex: 0x2563EB), secondary: Color(hex: 0x6D28D9), tertiary: Color(hex: 0x0E7490),
+                  surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xE9EDF7), bubble: Color(hex: 0xDBE6FF),
+                  text: Color(hex: 0x131A33), textMuted: Color(hex: 0x56607F), corner: 16),
         AppDesign(id: "neon", name: "Neon Synthwave", tagline: "Pink- und Cyan-Leuchten auf Tiefviolett", dark: true,
                   background: [Color(hex: 0x0D0221), Color(hex: 0x1B0B3A), Color(hex: 0x2E0F4F)],
                   primary: Color(hex: 0xFF2E97), secondary: Color(hex: 0x00F0FF), tertiary: Color(hex: 0xFFD319),

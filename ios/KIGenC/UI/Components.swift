@@ -35,6 +35,56 @@ extension View {
     func announceChanges(_ texts: String?...) -> some View { modifier(AnnounceChanges(texts: texts)) }
 }
 
+// MARK: Neues Design (Dez. 2026): Kennfarben, Symbol-Felder, Abschnitts-Überschriften
+
+/// Kennfarben für Kategorien und Werkzeuge – hell für dunkle Designs, kräftig-dunkel für helle Designs.
+enum TileHue {
+    case cyan, violet, amber, green, pink, orange, blue, teal
+
+    var color: Color {
+        let dark = Theme.current.dark
+        switch self {
+        case .cyan: return Color(hex: dark ? 0x22C3F5 : 0x0E7490)
+        case .violet: return Color(hex: dark ? 0xA78BFA : 0x6D28D9)
+        case .amber: return Color(hex: dark ? 0xFBBF24 : 0xB45309)
+        case .green: return Color(hex: dark ? 0x5EE6A8 : 0x047857)
+        case .pink: return Color(hex: dark ? 0xF472B6 : 0xBE185D)
+        case .orange: return Color(hex: dark ? 0xFB923C : 0xC2410C)
+        case .blue: return Color(hex: dark ? 0x7CB0FF : 0x1D4ED8)
+        case .teal: return Color(hex: dark ? 0x2DD4BF : 0x0F766E)
+        }
+    }
+}
+
+/// Farbiges Symbol-Feld: Symbol in der Kennfarbe auf zart getönter Fläche. Rein dekorativ (VoiceOver überspringt es).
+struct IconTile: View {
+    let symbol: String
+    let hue: TileHue
+    var size: CGFloat = 56
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.4, weight: .medium))
+            .foregroundStyle(hue.color)
+            .frame(width: size, height: size)
+            .background(hue.color.opacity(Theme.current.dark ? 0.2 : 0.12), in: RoundedRectangle(cornerRadius: min(Theme.corner, size * 0.32)))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Abschnitts-Überschrift im neuen Design: klein, in Großbuchstaben, gedämpft – für VoiceOver als Überschrift markiert.
+struct SectionLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(L(title).uppercased())
+            .font(.caption.weight(.semibold)).kerning(0.8)
+            .foregroundStyle(Theme.secondaryText)
+            .accessibilityLabel(L(title))
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 // MARK: Markdown mit Codeblöcken
 
 struct MarkdownView: View {

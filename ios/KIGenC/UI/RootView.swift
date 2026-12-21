@@ -12,8 +12,7 @@ struct RootView: View {
                 .tabItem { Label(L("Start"), systemImage: "house") }.tag(5)
             ChatView()
                 .tabItem { Label(L("Chat"), systemImage: "bubble.left.and.bubble.right") }.tag(0)
-            StudioView()
-                .tabItem { Label(L("Studio"), systemImage: "wand.and.stars") }.tag(1)
+            // Neues Design: vier Tabs – „Studio“ und „Code“ stehen ganz oben unter „Werkzeuge“
             ToolsView()
                 .tabItem { Label(L("Werkzeuge"), systemImage: "square.grid.2x2") }.tag(2)
             SettingsView()

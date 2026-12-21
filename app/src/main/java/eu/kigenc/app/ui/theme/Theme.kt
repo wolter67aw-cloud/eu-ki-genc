@@ -81,6 +81,12 @@ val DESIGNS = listOf(
         listOf(LogoNavy, LogoNavyMid, LogoNavyPurple), LogoCyan, Color(0xFFA78BFA), LogoBlue,
         Color(0xFF0A1230), Color(0xFFE6EAF5), Color(0xFFA9B3D1), 16,
     ),
+    // Helles Gegenstück zum Original – Standard für „Hell“ im Umschalter Hell/Dunkel/Automatisch
+    AppDesign(
+        "hell", "KI-GenC Hell", "Hell und freundlich: Weiß mit Blau", false,
+        listOf(Color(0xFFF7F8FC), Color(0xFFF1F3FA), Color(0xFFE9EDF7)), Color(0xFF2563EB), Color(0xFF6D28D9), Color(0xFF0E7490),
+        Color(0xFFFFFFFF), Color(0xFF131A33), Color(0xFF56607F), 16,
+    ),
     AppDesign(
         "neon", "Neon Synthwave", "80er-Retro: Pink- und Cyan-Leuchten auf Tiefviolett", true,
         listOf(Color(0xFF0D0221), Color(0xFF1B0B3A), Color(0xFF2E0F4F)), Color(0xFFFF2E97), Color(0xFF00F0FF), Color(0xFFFFD319),

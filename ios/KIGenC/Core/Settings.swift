@@ -65,7 +65,20 @@ final class AppSettings: ObservableObject {
     /// Zustimmung zur Übertragung an KI-Dienste (Datenschutz-Hinweis vor der ersten Nutzung, widerrufbar).
     @Published var aiConsent: Bool { didSet { d.set(aiConsent, forKey: "ai_consent") } }
     /// Gewähltes App-Design (Synthesizer-Skin).
-    @Published var design: String { didSet { d.set(design, forKey: "design"); Theme.current = AppDesign.byID(design) } }
+    @Published var design: String {
+        didSet {
+            d.set(design, forKey: "design")
+            Theme.current = AppDesign.byID(design)
+            // Zuletzt gewähltes helles bzw. dunkles Design merken (für den Umschalter Hell/Dunkel)
+            d.set(Theme.current.id, forKey: Theme.current.dark ? "design_dark" : "design_light")
+        }
+    }
+
+    /// Umschalter Hell/Dunkel: wechselt zum zuletzt genutzten hellen bzw. dunklen Design.
+    func setDarkAppearance(_ dark: Bool) {
+        guard Theme.current.dark != dark else { return }
+        design = d.string(forKey: dark ? "design_dark" : "design_light") ?? (dark ? "original" : "hell")
+    }
     /// Beim App-Start die Nr. 1 der Charts (Hörprobe) abspielen.
     @Published var startMusic: Bool { didSet { d.set(startMusic, forKey: "start_music") } }
     /// Deezer-Genre für die Start-Musik (0 = alle Charts).

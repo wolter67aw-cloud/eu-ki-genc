@@ -36,7 +36,8 @@ enum class Hue(val bright: Color, val deep: Color) {
 /** Farbiges Symbol-Feld: Symbol in der Kennfarbe auf zart getönter Fläche. Rein dekorativ (kein Vorlesetext). */
 @Composable
 fun IconTile(icon: ImageVector, hue: Hue, size: Dp = 56.dp, modifier: Modifier = Modifier) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    // Helle Schrift = dunkles Design (die Flächenfarbe selbst ist in den App-Designs durchsichtig)
+    val dark = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
     val color = if (dark) hue.bright else hue.deep
     Box(
         modifier.size(size).clip(MaterialTheme.shapes.medium).background(color.copy(alpha = if (dark) 0.2f else 0.12f)),

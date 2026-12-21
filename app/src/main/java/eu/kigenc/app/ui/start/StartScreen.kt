@@ -7,6 +7,7 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kigenc.app.R
+import eu.kigenc.app.ui.components.IconTile
 import eu.kigenc.app.ui.components.MarkdownText
+import eu.kigenc.app.ui.components.SectionLabel
 import eu.kigenc.app.ui.components.SpeechInputButton
 import eu.kigenc.app.ui.components.SpeechLanguageChip
 import eu.kigenc.app.ui.components.appendSpoken
@@ -52,6 +58,7 @@ fun StartScreen(
     vm: StartViewModel,
     onOpenTool: (Tool) -> Unit,
     modifier: Modifier = Modifier,
+    onShowAll: () -> Unit = {},
 ) {
     val category by vm.category.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -69,7 +76,7 @@ fun StartScreen(
                 navigationIcon = {
                     if (category != null) IconButton(onClick = { vm.choose(null) }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Zurück") }
                 },
-                title = { Text(category?.let { "${it.emoji} ${it.title}" } ?: "Start", fontWeight = FontWeight.SemiBold) },
+                title = { Text(category?.let { "${it.emoji} ${it.title}" } ?: "KI-GenC", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     if (category != null) TextButton(onClick = vm::reset) { Text("Neu") }
                 }
@@ -77,12 +84,12 @@ fun StartScreen(
         }
     ) { inner ->
         val cat = category
-        if (cat == null) StartHome(vm, inner, onOpenTool) else StartDefine(vm, cat, inner, onOpenTool)
+        if (cat == null) StartHome(vm, inner, onShowAll) else StartDefine(vm, cat, inner, onOpenTool)
     }
 }
 
 @Composable
-private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Tool) -> Unit) {
+private fun StartHome(vm: StartViewModel, inner: PaddingValues, onShowAll: () -> Unit) {
     val wish by vm.wish.collectAsStateWithLifecycle()
     val defining by vm.defining.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
@@ -94,56 +101,100 @@ private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Too
         }
     }
 
-    LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
+    LazyColumn(contentPadding = toolPadding(inner), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painterResource(eu.kigenc.app.ui.theme.LocalDesign.current.symbol ?: R.drawable.logo_kigenc), null,
-                    Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
-                )
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("Was möchtest du machen?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
-                    Text("Beschreib es in eigenen Worten – oder wähle unten Schritt für Schritt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Was möchtest du machen?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
+                Text("Schreib es in eigenen Worten – die KI wählt den passenden Weg.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // Eingabekarte: Wunsch, Mikrofon und „Los“ in einem Feld
+        item {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(Modifier.padding(start = 2.dp, end = 12.dp, top = 2.dp, bottom = 12.dp)) {
+                    TextField(
+                        value = wish, onValueChange = { vm.wish.value = it },
+                        placeholder = { Text("z. B. „Eine freundliche E-Mail an meinen Vermieter, dass die Heizung seit Montag ausgefallen ist“") },
+                        minLines = 2, maxLines = 8,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
+                        FilledTonalIconButton(onClick = {
+                            runCatching {
+                                speech.launch(
+                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du machen?")
+                                )
+                            }
+                        }) { Icon(Icons.Outlined.Mic, "Spracheingabe") }
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = vm::define, enabled = wish.isNotBlank() && !defining) {
+                            Text("Los", fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
         }
+        if (defining) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Die KI ordnet deinen Wunsch ein …",
+                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                    )
+                }
+            }
+        }
+        // Schnell starten: acht Kategorien als farbige Symbole; alles Weitere steht unter „Werkzeuge“
         item {
-            OutlinedTextField(
-                value = wish, onValueChange = { vm.wish.value = it },
-                placeholder = { Text("z. B. „Eine freundliche E-Mail an meinen Vermieter, dass die Heizung seit Montag ausgefallen ist“") },
-                minLines = 3, maxLines = 8,
-                trailingIcon = {
-                    IconButton(onClick = {
-                        runCatching {
-                            speech.launch(
-                                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du machen?")
-                            )
-                        }
-                    }) { Icon(Icons.Outlined.Mic, "Spracheingabe") }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                SectionLabel("Schnell starten", Modifier.weight(1f))
+                TextButton(onClick = onShowAll) { Text("Alle anzeigen") }
+            }
         }
         item {
-            Button(onClick = vm::define, enabled = wish.isNotBlank() && !defining, modifier = Modifier.fillMaxWidth()) {
-                if (defining) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp)); Text("Die KI ordnet deinen Wunsch ein …")
-                } else {
-                    Icon(Icons.Outlined.AutoAwesome, null); Spacer(Modifier.width(8.dp)); Text("Genau definieren")
+            // Spaltenzahl passt sich der Breite an (hochkant 4, quer alle 8 in einer Reihe)
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val cols = if (maxWidth >= 640.dp) 8 else 4
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QUICK_START.chunked(cols).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            row.forEach { c ->
+                                Column(
+                                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable { vm.choose(c) }.padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    IconTile(categoryIcon(c.id), categoryHue(c.id))
+                                    Text(
+                                        categoryShortTitle(c), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
+                                        maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                }
+                            }
+                            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
         }
         if (recent.isNotEmpty()) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Icon(Icons.Outlined.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Zuletzt genutzt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).asHeading())
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    SectionLabel("Zuletzt genutzt", Modifier.weight(1f))
                     if (recent.any { !it.pinned }) TextButton(onClick = vm::clearRecent) { Text("Leeren") }
                 }
             }
@@ -156,10 +207,11 @@ private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Too
                         val detail = c.groups.mapNotNull { g -> r.options[g.key] }.take(2).joinToString(" · ")
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Auftrag übernehmen") { vm.useRecent(r) }
                         ) {
                             Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(c.emoji, fontSize = 22.sp)
+                                IconTile(categoryIcon(c.id), categoryHue(c.id), 36.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     if (r.name != null) Text(
@@ -196,36 +248,6 @@ private fun StartHome(vm: StartViewModel, inner: PaddingValues, onOpenTool: (Too
                         }
                     }
                 }
-            }
-        }
-        item {
-            Text("Oder Schritt für Schritt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp).asHeading())
-        }
-        item {
-            // Spaltenzahl passt sich der Breite an (hochkant 3, quer bis zu 6)
-            androidx.compose.foundation.layout.BoxWithConstraints {
-            val cols = ((maxWidth + 10.dp) / 110.dp).toInt().coerceIn(3, 6)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                START_CATEGORIES.chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { c ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                modifier = Modifier.weight(1f).clickable {
-                                    if (c.mode == StartMode.TOOL && c.tool != null) onOpenTool(c.tool) else vm.choose(c)
-                                }
-                            ) {
-                                Column(Modifier.padding(10.dp).fillMaxWidth().heightIn(min = 88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    Text(c.emoji, fontSize = 26.sp)
-                                    Text(c.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-                                    Text(c.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                }
-                            }
-                        }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
             }
         }
     }

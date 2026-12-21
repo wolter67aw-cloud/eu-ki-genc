@@ -5,42 +5,99 @@ import CoreImage.CIFilterBuiltins
 import AVFoundation
 import AVKit
 
+/// Übersicht im neuen Design: Suchfeld, darunter kompakte farbige Kacheln in wenigen Gruppen.
+/// „Studio“ und „Code“ stehen hier ganz oben (früher eigene Tabs).
 struct ToolsView: View {
-    private let tools: [(String, String, String, AnyView)] = [
-        ("Code-Assistent", "chevron.left.forwardslash.chevron.right", "Programme & Automationen", AnyView(CodeContent())),
-        ("Ideen-Sammlung", "lightbulb", "Moment, Sprachmemo, Skizze, Zeitkapsel", AnyView(IdeasView())),
-        ("Foto-Editor", "slider.horizontal.3", "Filter, Licht, KI-Bearbeitung", AnyView(PhotoEditorView())),
-        ("Video", "film", "Analysieren, aufnehmen, Diashow", AnyView(VideoToolView())),
-        ("Werbevideo", "megaphone", "Werbeclips aus Fotos, Videos & Dateien – mit KI-Texten", AnyView(PromoVideoView())),
-        ("Musik-Baukasten", "pianokeys", "Eigene Hintergrundmusik aus Bausteinen – mit echten Instrumenten und freien Loops", AnyView(MusicKitToolView())),
-        ("Transkription", "waveform", "Audio & Video zu Text", AnyView(TranscribeView())),
-        ("Recherche", "globe.europe.africa", "Websuche mit Quellen", AnyView(ResearchView())),
-        ("Daten & Statistik", "tablecells", "CSV analysieren", AnyView(DataToolView())),
-        ("Aufgaben", "checklist", "Planen mit Erinnerung", AnyView(TasksView())),
-        ("Ergebnisse", "bookmark", "Gespeicherte Inhalte", AnyView(ResultsView())),
+    private struct Entry: Identifiable {
+        let id: String
+        let title: String
+        let icon: String
+        let sub: String
+        let hue: TileHue
+        let dest: AnyView
+        var navTitle: String? = nil
+    }
+
+    private struct ToolGroup: Identifiable {
+        let id: String
+        let entries: [Entry]
+    }
+
+    private let groups: [ToolGroup] = [
+        ToolGroup(id: "Erstellen", entries: [
+            Entry(id: "studio", title: "Studio: Texte & Bilder", icon: "wand.and.stars", sub: "Texte, E-Mails, Berichte, Übersetzungen und Bilder erzeugen – mit Vorlagen.", hue: .cyan, dest: AnyView(StudioContent()), navTitle: "Studio"),
+            Entry(id: "code", title: "Code-Assistent", icon: "chevron.left.forwardslash.chevron.right", sub: "Programme & Automationen", hue: .teal, dest: AnyView(CodeContent()), navTitle: "Code"),
+        ]),
+        ToolGroup(id: "Bild, Video & Ton", entries: [
+            Entry(id: "photo", title: "Foto-Editor", icon: "slider.horizontal.3", sub: "Filter, Licht, KI-Bearbeitung", hue: .pink, dest: AnyView(PhotoEditorView())),
+            Entry(id: "promo", title: "Werbevideo", icon: "megaphone", sub: "Werbeclips aus Fotos, Videos & Dateien – mit KI-Texten", hue: .orange, dest: AnyView(PromoVideoView())),
+            Entry(id: "video", title: "Video", icon: "film", sub: "Analysieren, aufnehmen, Diashow", hue: .violet, dest: AnyView(VideoToolView())),
+            Entry(id: "music", title: "Musik-Baukasten", icon: "pianokeys", sub: "Eigene Hintergrundmusik aus Bausteinen – mit echten Instrumenten und freien Loops", hue: .amber, dest: AnyView(MusicKitToolView())),
+            Entry(id: "transcribe", title: "Transkription", icon: "waveform", sub: "Audio & Video zu Text", hue: .green, dest: AnyView(TranscribeView())),
+        ]),
+        ToolGroup(id: "Analyse & Alltag", entries: [
+            Entry(id: "data", title: "Daten & Statistik", icon: "tablecells", sub: "CSV analysieren", hue: .blue, dest: AnyView(DataToolView())),
+            Entry(id: "research", title: "Recherche", icon: "globe.europe.africa", sub: "Websuche mit Quellen", hue: .green, dest: AnyView(ResearchView())),
+            Entry(id: "tasks", title: "Aufgaben", icon: "checklist", sub: "Planen mit Erinnerung", hue: .violet, dest: AnyView(TasksView())),
+            Entry(id: "ideas", title: "Ideen-Sammlung", icon: "lightbulb", sub: "Moment, Sprachmemo, Skizze, Zeitkapsel", hue: .amber, dest: AnyView(IdeasView())),
+        ]),
+        ToolGroup(id: "Verlauf", entries: [
+            Entry(id: "results", title: "Ergebnisse", icon: "bookmark", sub: "Gespeicherte Inhalte", hue: .cyan, dest: AnyView(ResultsView())),
+        ]),
     ]
+
+    @State private var query = ""
+
+    private var shown: [ToolGroup] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return groups }
+        let hits = groups.flatMap { $0.entries }.filter {
+            L($0.title).localizedCaseInsensitiveContains(q) || L($0.sub).localizedCaseInsensitiveContains(q) || $0.title.localizedCaseInsensitiveContains(q)
+        }
+        return [ToolGroup(id: "Treffer", entries: hits)]
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
-                    ForEach(tools, id: \.0) { title, icon, sub, dest in
-                        NavigationLink {
-                            dest.navigationTitle(L(title == "Code-Assistent" ? "Code" : title)).navigationBarTitleDisplayMode(.inline)
-                                .background(Theme.backgroundGradient.ignoresSafeArea())
-                        } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Image(systemName: icon).font(.title).foregroundStyle(Theme.accentGradient)
-                                Text(L(title)).font(.headline).foregroundStyle(Theme.text)
-                                Text(L(sub)).font(.caption).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryText).accessibilityHidden(true)
+                        TextField(L("Werkzeug suchen …"), text: $query).autocorrectionDisabled()
+                        if !query.isEmpty {
+                            Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondaryText) }
+                                .accessibilityLabel(L("Suche leeren"))
+                        }
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 46)
+                    .background(Theme.card, in: Capsule())
+                    ForEach(shown) { group in
+                        SectionLabel(title: group.id).padding(.top, 8)
+                        if group.entries.isEmpty { Text(L("Nichts gefunden.")).foregroundStyle(Theme.secondaryText) }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                            ForEach(group.entries) { e in
+                                NavigationLink {
+                                    e.dest.navigationTitle(L(e.navTitle ?? e.title)).navigationBarTitleDisplayMode(.inline)
+                                        .background(Theme.backgroundGradient.ignoresSafeArea())
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        IconTile(symbol: e.icon, hue: e.hue, size: 36)
+                                        Text(L(e.title)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                                            .multilineTextAlignment(.leading).lineLimit(2)
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.horizontal, 10).padding(.vertical, 8)
+                                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner))
+                                }
+                                .accessibilityHint(L(e.sub))
                             }
-                            .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-                            .card()
                         }
                     }
                 }
                 .padding()
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.backgroundGradient.ignoresSafeArea())
             .navigationTitle(L("Werkzeuge"))
         }

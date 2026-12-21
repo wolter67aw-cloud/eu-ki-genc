@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -117,7 +118,7 @@ private val STYLES = listOf(
 )
 
 @Composable
-fun StudioScreen(vm: StudioViewModel, modifier: Modifier = Modifier) {
+fun StudioScreen(vm: StudioViewModel, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -135,7 +136,14 @@ fun StudioScreen(vm: StudioViewModel, modifier: Modifier = Modifier) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column {
-                TopAppBar(title = { Text("Studio", fontWeight = FontWeight.SemiBold) })
+                TopAppBar(
+                    title = { Text("Studio", fontWeight = FontWeight.SemiBold) },
+                    navigationIcon = {
+                        if (onBack != null) IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück")
+                        }
+                    },
+                )
                 PrimaryTabRow(selectedTabIndex = tab) {
                     Tab(
                         selected = tab == 0, onClick = { tab = 0 },

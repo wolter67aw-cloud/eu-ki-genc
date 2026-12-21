@@ -60,6 +60,12 @@ struct SettingsView: View {
                 .listRowBackground(Theme.card)
 
                 Section {
+                    Picker(L("Erscheinungsbild"), selection: Binding(get: { Theme.current.dark }, set: { settings.setDarkAppearance($0) })) {
+                        Text(L("Hell")).tag(false)
+                        Text(L("Dunkel")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel(L("Erscheinungsbild"))
                     DesignPicker(selected: $settings.design)
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 } header: { sectionTitle("Design") } footer: { Text(L("Wähle eine Oberfläche – wie die Skins eines Synthesizers. Die Änderung gilt sofort.")) }

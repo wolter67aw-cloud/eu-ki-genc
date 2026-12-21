@@ -310,9 +310,25 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 )
             }
             item {
-                DesignPicker(settings.design, enabled = !settings.dynamicColor) { d ->
+                val current = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
+                AppearanceChooser(
+                    mode = when {
+                        settings.dynamicColor -> ""
+                        settings.appearance == "auto" -> "auto"
+                        current.dark -> "dark"
+                        else -> "light"
+                    },
+                ) { mode ->
                     scope.launch {
-                        app.settings.setDesign(d.id)
+                        app.settings.setAppearance(mode, current.id, current.dark)
+                        if (settings.dynamicColor) app.settings.setDynamicColor(false)
+                    }
+                }
+            }
+            item {
+                DesignPicker(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()), enabled = !settings.dynamicColor) { d ->
+                    scope.launch {
+                        app.settings.chooseDesign(d.id, d.dark)
                         if (settings.dynamicColor) app.settings.setDynamicColor(false)
                     }
                 }
@@ -320,7 +336,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             item { SectionTitle("App-Symbol") }
             item {
                 var currentIcon by remember { mutableStateOf(eu.kigenc.app.data.AppIcons.current(context).id) }
-                val design = eu.kigenc.app.ui.theme.designById(settings.design)
+                val design = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
                 Column {
                     Text(
                         "Symbol auf dem Startbildschirm. Nach dem Wechsel kann es einige Sekunden dauern, bis es erscheint – ggf. das Symbol neu auf den Startbildschirm ziehen.",
@@ -809,6 +825,28 @@ private fun LanguageChooser() {
 }
 
 /** Schriftgröße der App wählen (zusätzlich zur Schriftgröße des Geräts) – mit Beispieltext. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceChooser(mode: String, onSelect: (String) -> Unit) {
+    Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("light" to "Hell", "dark" to "Dunkel", "auto" to "Automatisch").forEach { (id, name) ->
+                val spoken = eu.kigenc.app.i18n.I18n.tr("Erscheinungsbild") + ": " + eu.kigenc.app.i18n.I18n.tr(name)
+                androidx.compose.material3.FilterChip(
+                    selected = mode == id,
+                    onClick = { onSelect(id) },
+                    label = { Text(name) },
+                    modifier = Modifier.semantics { contentDescription = spoken },
+                )
+            }
+        }
+        Text(
+            "„Automatisch“ richtet sich nach der Hell/Dunkel-Einstellung deines Geräts.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TextSizeChooser(selected: Int, onSelect: (Int) -> Unit) {
