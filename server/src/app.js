@@ -47,14 +47,23 @@ function fail(res, status, code) {
 async function readBody(req, limit) {
   const chunks = [];
   let size = 0;
+  let tooLarge = false;
   for await (const chunk of req) {
     size += chunk.length;
     if (size > limit) {
-      const e = new Error('too_large');
-      e.code = 'too_large';
-      throw e;
+      // Nicht mitten im Hochladen abbrechen – sonst sieht die App nur einen Verbindungsfehler statt der Meldung.
+      // Den Rest verwerfen (bis zu einer harten Obergrenze), danach sauber mit 413 antworten.
+      tooLarge = true;
+      chunks.length = 0;
+      if (size > limit * 4 + 1024 * 1024) break;
+      continue;
     }
     chunks.push(chunk);
+  }
+  if (tooLarge) {
+    const e = new Error('too_large');
+    e.code = 'too_large';
+    throw e;
   }
   return Buffer.concat(chunks);
 }

@@ -17,6 +17,7 @@ let upstream, upstreamUrl, seen;
 function listen(handler) {
   return new Promise((resolve) => {
     const s = createServer(handler);
+    s.unref(); // ein fehlgeschlagener Test darf den Testlauf nicht offen halten
     s.listen(0, '127.0.0.1', () => resolve(s));
   });
 }
