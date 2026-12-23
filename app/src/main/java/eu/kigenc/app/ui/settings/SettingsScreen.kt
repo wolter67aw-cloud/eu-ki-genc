@@ -118,6 +118,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val settings by app.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     var showMemory by remember { mutableStateOf(false) }
     var showPlus by remember { mutableStateOf(false) }
+    val plusState by eu.kigenc.app.plus.Plus.state.collectAsStateWithLifecycle()
+    val plusPreview by eu.kigenc.app.plus.Plus.preview.collectAsStateWithLifecycle()
+    var versionTaps by remember { mutableStateOf(0) }
     if (showPlus) PlusDialog(hasOwnKey = settings.ownApiKey.isNotBlank(), onDismiss = { showPlus = false })
     if (showMemory) MemoryDialog(onDismiss = { showMemory = false })
     var revokeConsent by remember { mutableStateOf(false) }
@@ -199,8 +202,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             contentPadding = padding,
             modifier = Modifier.fillMaxSize()
         ) {
-            // KI-GenC Plus (Abo): erst sichtbar, wenn ein Plus-Server eingetragen ist
-            if (eu.kigenc.app.plus.Plus.enabled) {
+            // KI-GenC Plus (Abo): vorerst nur für Tester sichtbar (siehe PlusConfig.PUBLIC)
+            if (eu.kigenc.app.plus.Plus.visible(plusPreview, plusState)) {
                 item { SectionTitle("KI-GenC Plus") }
                 item { SettingRow(Icons.Outlined.Star, "KI-GenC Plus", plusSummary()) { showPlus = true } }
             }
@@ -439,7 +442,21 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Installierte Version: ${app.updates.currentVersionName} (Build ${app.updates.currentVersionCode})",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        // Fünfmal tippen schaltet die Plus-Vorschau für Tester frei (solange Plus noch nicht öffentlich ist)
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            versionTaps++
+                            if (versionTaps >= 5) {
+                                versionTaps = 0
+                                if (eu.kigenc.app.plus.Plus.enabled) {
+                                    eu.kigenc.app.plus.Plus.unlockPreview()
+                                    showPlus = true
+                                }
+                            }
+                        }
                     )
                     val statusText = when (val s = updateState) {
                         UpdateState.Checking -> "Suche nach Updates …"

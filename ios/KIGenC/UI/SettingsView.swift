@@ -4,6 +4,8 @@ struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject private var music = ChartMusic.shared
     @ObservedObject private var memory = MemoryStore.shared
+    @ObservedObject private var plus = Plus.shared
+    @State private var versionTaps = 0
     @State private var keyInput = ""
     @State private var bflInput = ""
     @State private var testStatus: String?
@@ -25,8 +27,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                // KI-GenC Plus (Abo): erst sichtbar, wenn ein Plus-Server eingetragen ist
-                if PlusConfig.enabled { PlusSection() }
+                // KI-GenC Plus (Abo): vorerst nur für Tester sichtbar (siehe PlusConfig.isPublic)
+                if plus.visible { PlusSection() }
 
                 Section {
                     if Beta.isExpired && !settings.hasKey {
@@ -206,6 +208,12 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent(L("Version"), value: version)
+                        // Fünfmal tippen schaltet die Plus-Vorschau für Tester frei (solange Plus noch nicht öffentlich ist)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            versionTaps += 1
+                            if versionTaps >= 5 { versionTaps = 0; plus.unlockPreview() }
+                        }
                     Button { showWhatsNew = true } label: { Label(L("Was ist neu?"), systemImage: "sparkles") }
                     LabeledContent(L("KI-Anbieter"), value: "Mistral AI (Paris, EU)")
                 }
@@ -291,6 +299,8 @@ struct LogView: View {
 /// Gedächtnis ansehen, bearbeiten, ergänzen und löschen.
 struct MemoryView: View {
     @ObservedObject private var memory = MemoryStore.shared
+    @ObservedObject private var plus = Plus.shared
+    @State private var versionTaps = 0
     @State private var newFact = ""
     @State private var editing: MemoryFact?
     @State private var editText = ""

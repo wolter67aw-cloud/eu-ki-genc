@@ -26,7 +26,13 @@ object PlusConfig {
      * Adresse des Plus-Servers, ohne Schrägstrich am Ende (z. B. "https://….scw.cloud").
      * Leer = KI-GenC Plus ist in der App noch nicht sichtbar und es wird nichts an den Server gesendet.
      */
-    const val SERVER_URL = ""
+    const val SERVER_URL = "https://kigence4d1eff5-plus-server.functions.fnc.fr-par.scw.cloud"
+
+    /**
+     * false = der Plus-Bereich ist für Nutzer noch versteckt (Abos sind in den Stores noch nicht kaufbar).
+     * Zum Testen: in den Optionen fünfmal auf „Installierte Version“ tippen. Auf true setzen, sobald die Abos kaufbar sind.
+     */
+    const val PUBLIC = false
     const val PRODUCT_MONTHLY = "kigenc_plus_monthly"
     const val PRODUCT_YEARLY = "kigenc_plus_yearly"
 
@@ -69,6 +75,19 @@ object Plus {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val enabled: Boolean get() = PlusConfig.enabled
+
+    /** Vorschau für Tester freigeschaltet (fünfmal auf die Versionsnummer getippt)? */
+    val preview = MutableStateFlow(false)
+
+    /** Soll der Plus-Bereich in den Optionen erscheinen? */
+    fun visible(previewUnlocked: Boolean, state: PlusState): Boolean =
+        enabled && (PlusConfig.PUBLIC || previewUnlocked || state.session.isNotBlank())
+
+    fun unlockPreview() {
+        if (!enabled) return
+        preview.value = true
+        prefs()?.edit()?.putBoolean("preview", true)?.apply()
+    }
     val canPurchase: Boolean get() = store.canPurchase
 
     fun month(): String = YearMonth.now(ZoneOffset.UTC).toString()
@@ -81,6 +100,7 @@ object Plus {
         appContext = app
         store = StoreFactory.create(app)
         val p = prefs() ?: return
+        preview.value = p.getBoolean("preview", false)
         state.value = PlusState(
             session = p.getString("session", null)?.let { Crypto.decrypt(it) }.orEmpty(),
             sessionExpiresAt = p.getLong("session_exp", 0L),

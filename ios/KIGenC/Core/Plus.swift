@@ -5,7 +5,11 @@ import StoreKit
 enum PlusConfig {
     /// Adresse des Plus-Servers, ohne Schrägstrich am Ende (z. B. "https://….scw.cloud").
     /// Leer = KI-GenC Plus ist in der App noch nicht sichtbar und es wird nichts an den Server gesendet.
-    static let serverURL = ""
+    static let serverURL = "https://kigence4d1eff5-plus-server.functions.fnc.fr-par.scw.cloud"
+    /// false = der Plus-Bereich ist für Nutzer noch versteckt (Abos sind in den Stores noch nicht kaufbar).
+    /// Zum Testen: in den Optionen fünfmal auf „Version“ tippen. Vor der Einreichung im App Store auf true setzen
+    /// (Apple erlaubt keine versteckten Funktionen).
+    static let isPublic = false
     static let monthlyID = "kigenc_plus_monthly"
     static let yearlyID = "kigenc_plus_yearly"
     static let productIDs = [monthlyID, yearlyID]
@@ -35,6 +39,17 @@ final class Plus: ObservableObject {
     @Published private(set) var exhaustedMonth: String
     @Published private(set) var products: [Product] = []
     @Published private(set) var productsLoaded = false
+    /// Vorschau für Tester freigeschaltet (fünfmal auf die Versionsnummer getippt)?
+    @Published private(set) var previewUnlocked = UserDefaults.standard.bool(forKey: "plus_preview")
+
+    /// Soll der Plus-Bereich in den Optionen erscheinen?
+    var visible: Bool { PlusConfig.enabled && (PlusConfig.isPublic || previewUnlocked || !session.isEmpty) }
+
+    func unlockPreview() {
+        guard PlusConfig.enabled else { return }
+        previewUnlocked = true
+        d.set(true, forKey: "plus_preview")
+    }
 
     private var refreshing = false
     private var updates: Task<Void, Never>?
