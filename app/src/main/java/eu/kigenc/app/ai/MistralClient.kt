@@ -17,12 +17,20 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import eu.kigenc.app.plus.Plus
+import eu.kigenc.app.plus.PlusConfig
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 
-class MistralException(val code: Int, message: String, val retryAfterSec: Int? = null) : IOException(message)
+class MistralException(
+    val code: Int,
+    message: String,
+    val retryAfterSec: Int? = null,
+    /** true, wenn die Meldung vom Plus-Server stammt (z. B. Monatsgrenze erreicht) – dann ist sie endgültig und wird unverändert gezeigt. */
+    val fromPlus: Boolean = false,
+) : IOException(message)
 
 /** Eine Nachricht im Format der Mistral-Chat-API (Text plus optional ein oder mehrere Bilder). */
 data class ApiMessage(
@@ -56,7 +64,12 @@ data class SearchResult(val text: String, val sources: List<Pair<String, String>
 class MistralClient {
 
     companion object {
-        private const val BASE = "https://api.mistral.ai/v1"
+        private const val MISTRAL_HOST = "api.mistral.ai"
+        private const val BASE = "https://$MISTRAL_HOST/v1"
+        /** Fehlerkennungen, die der Plus-Server selbst vergibt (siehe server/src/app.js). */
+        private val PLUS_CODES = setOf(
+            "no_session", "no_entitlement", "budget", "rate", "too_large", "not_found", "bad_request", "upstream", "store",
+        )
         private const val MAX_ATTEMPTS = 3
         const val FALLBACK_MODEL = "mistral-small-latest"
         const val TRANSCRIBE_MODEL = "voxtral-mini-latest"
@@ -89,11 +102,14 @@ class MistralClient {
     }
 
     private fun open(path: String, method: String, apiKey: String, readTimeoutMs: Int = 120_000): HttpURLConnection {
-        val c = URL(BASE + path).openConnection() as HttpURLConnection
+        // KI-GenC Plus: statt eines Mistral-Schlüssels kommt ein Ticket des Plus-Servers – dann läuft die Anfrage über ihn.
+        val viaPlus = apiKey.startsWith(PlusConfig.CREDENTIAL_PREFIX)
+        val base = if (viaPlus) PlusConfig.SERVER_URL + PlusConfig.MISTRAL_PATH else BASE
+        val c = URL(base + path).openConnection() as HttpURLConnection
         c.requestMethod = method
         c.connectTimeout = 20_000
         c.readTimeout = readTimeoutMs
-        c.setRequestProperty("Authorization", "Bearer $apiKey")
+        c.setRequestProperty("Authorization", "Bearer ${apiKey.removePrefix(PlusConfig.CREDENTIAL_PREFIX)}")
         c.setRequestProperty("Accept", "application/json")
         c.setRequestProperty("User-Agent", "EU-KI-GenC-Android")
         return c
@@ -114,6 +130,15 @@ class MistralClient {
             o.optString("message").ifBlank { o.optJSONObject("error")?.optString("message").orEmpty() }
                 .ifBlank { o.optString("detail") }
         }.getOrNull().orEmpty()
+        // Meldungen des Plus-Servers (Ticket abgelaufen, Monatsgrenze, zu viele Anfragen …) unverändert anzeigen
+        if (url.host != MISTRAL_HOST && detail.isNotBlank()) {
+            val plusCode = runCatching { JSONObject(raw).optString("code") }.getOrNull().orEmpty()
+            if (plusCode in PLUS_CODES) {
+                if (plusCode == "budget") Plus.onBudgetExhausted()
+                if (plusCode == "no_session") Plus.onUnauthorized()
+                throw MistralException(code, detail, getHeaderField("Retry-After")?.trim()?.toDoubleOrNull()?.toInt(), fromPlus = true)
+            }
+        }
         val msg = when (code) {
             401 -> "API-Schlüssel ungültig oder abgelaufen (401). Bitte in den Einstellungen prüfen."
             403 -> "Zugriff verweigert (403). Ist das Modell für dein Konto freigeschaltet?"
@@ -278,7 +303,7 @@ class MistralClient {
     ): SearchResult = try {
         webSearch(apiKey, model, question)
     } catch (e: MistralException) {
-        if (e.code == 401 || e.code == 429) throw e
+        if (e.code == 401 || e.code == 429 || e.fromPlus) throw e
         val text = complete(apiKey, fallbackModel, fallback, temperature = 0.5)
         SearchResult(
             "_Websuche nicht verfügbar (${e.message}) – Antwort aus dem Modellwissen, ohne aktuelle Quellen:_\n\n$text",

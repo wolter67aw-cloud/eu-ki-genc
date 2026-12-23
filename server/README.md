@@ -38,7 +38,7 @@ Geheim (bei Scaleway als „Secret“ anlegen):
 Nicht geheim (Standardwert in Klammern):
 
 `TESTER_EXPIRES` (leer = keine Tester), `PLUS_BUDGET_USD` (2.5), `TESTER_BUDGET_USD` (1), `PLUS_PRODUCT_IDS`
-(kigenc_plus_monthly,kigenc_plus_yearly), `ALLOWED_MODELS` (mistral-small-latest,mistral-medium-latest),
+(kigenc_plus_monthly,kigenc_plus_yearly), `ALLOWED_MODELS` (alle Mistral-Modellfamilien: mistral-*, codestral-*, devstral-*, magistral-*, ministral-*, pixtral-*, voxtral-*; ein * am Ende steht für „beginnt mit“),
 `DEFAULT_MODEL` (mistral-small-latest), `REQUESTS_PER_MINUTE` (30), `MAX_BODY_MB` (20), `SESSION_HOURS` (12),
 `RECHECK_HOURS` (6), `ANDROID_PACKAGE` und `APPLE_BUNDLE_ID` (eu.kigenc.app), `PRICES_JSON` (Preise, siehe `src/config.js`).
 

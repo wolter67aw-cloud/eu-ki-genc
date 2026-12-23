@@ -20,9 +20,12 @@ struct KIGenCApp: App {
             .fontDesign(AppDesign.byID(settings.design).fontDesign)
             .tint(AppDesign.byID(settings.design).primary)
             .background(Theme.backgroundGradient.ignoresSafeArea())
+            .task { Plus.shared.start() }
         }
         .onChange(of: scenePhase) { _, phase in
             session.handle(phase)
+            // KI-GenC Plus: Ticket beim Öffnen erneuern (tut nichts, solange kein Plus-Server eingetragen ist)
+            if phase == .active { Plus.shared.start() }
             // App verlassen → Start-Musik verstummt
             if phase == .background { ChartMusic.shared.stop() }
         }

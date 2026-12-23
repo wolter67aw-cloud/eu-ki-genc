@@ -37,7 +37,10 @@ class KiApp : Application() {
         super.onCreate()
         ErrorLog.init(this)
         eu.kigenc.app.i18n.I18n.init(this)
+        // KI-GenC Plus: gespeichertes Ticket laden und im Hintergrund erneuern (tut nichts, solange kein Plus-Server eingetragen ist)
+        eu.kigenc.app.plus.Plus.init(this)
         settings = SettingsRepository(this)
+        eu.kigenc.app.plus.Plus.refreshInBackground()
         // Runway wurde entfernt – einen früher eingetragenen Runway-Schlüssel nicht länger aufbewahren
         memoryScope.launch { runCatching { settings.removeRunwayKey() } }
         chatStore = ChatStore(this)

@@ -54,6 +54,8 @@ data class AppSettings(
     val answerStyle: String = "normal",
     /** Schriftgröße in der App (Stufe 0–3, siehe ui/theme/Theme.kt → TEXT_SIZES), zusätzlich zur Geräteeinstellung. */
     val textSize: Int = 0,
+    /** true, wenn die KI-Anfragen gerade über KI-GenC Plus laufen ([apiKey] enthält dann das Ticket des Plus-Servers). */
+    val plus: Boolean = false,
 ) {
     /** Wirksames Design: bei „Automatisch“ das helle oder dunkle Design, je nach Einstellung des Geräts. */
     fun effectiveDesign(systemDark: Boolean): String =
@@ -61,7 +63,7 @@ data class AppSettings(
 
     val hasKey: Boolean get() = apiKey.isNotBlank()
     /** true, wenn der gemeinsame Schlüssel der Testversion genutzt wird. */
-    val usesTestKey: Boolean get() = ownApiKey.isBlank() && apiKey.isNotBlank()
+    val usesTestKey: Boolean get() = ownApiKey.isBlank() && apiKey.isNotBlank() && !plus
     val usesTestBflKey: Boolean get() = ownBflKey.isBlank() && bflKey.isNotBlank()
 
     companion object {
@@ -109,12 +111,17 @@ class SettingsRepository(private val context: Context) {
 
     val settings: Flow<AppSettings> = combine(
         context.dataStore.data, eu.kigenc.app.ui.Beta.sharedKey, eu.kigenc.app.ui.Beta.sharedBflKey,
-    ) { p, shared, sharedBfl ->
+        eu.kigenc.app.plus.Plus.state,
+    ) { p, shared, sharedBfl, plusState ->
         val own = p[Keys.API_KEY]?.let { Crypto.decrypt(it) }.orEmpty()
+        val withoutPlus = own.ifBlank { shared.orEmpty() }
+        // KI-GenC Plus hat Vorrang. Ist die Monatsgrenze erreicht, dient ein vorhandener Schlüssel als Reserve.
+        val plusCredential = plusState.credential()?.takeUnless { plusState.exhausted && withoutPlus.isNotBlank() }
         val ownBfl = p[Keys.BFL_KEY]?.let { Crypto.decrypt(it) }.orEmpty()
         AppSettings(
-            apiKey = own.ifBlank { shared.orEmpty() },
+            apiKey = plusCredential ?: withoutPlus,
             ownApiKey = own,
+            plus = plusCredential != null,
             chatModel = p[Keys.CHAT_MODEL] ?: AppSettings.DEFAULT_CHAT_MODEL,
             codeModel = p[Keys.CODE_MODEL] ?: AppSettings.DEFAULT_CODE_MODEL,
             autoSpeak = p[Keys.AUTO_SPEAK] ?: false,

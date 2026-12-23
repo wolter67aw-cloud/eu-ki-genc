@@ -1,6 +1,6 @@
 # Datenschutzerklärung – KI-GenC
 
-Stand: November 2026
+Stand: Dezember 2026
 
 ## 1. Verantwortlicher
 
@@ -41,6 +41,15 @@ körperliche Einschränkungen werden mit deiner Anfrage an Mistral gesendet, dam
 kann. Angaben zu Einschränkungen können Gesundheitsdaten sein; sie sind freiwillig – trag nur ein, was du
 teilen möchtest. Angeheftete Sportarten bleiben auf deinem Gerät.
 
+**KI-GenC Plus (Abo, sobald in der App verfügbar):** Wenn du KI-GenC Plus abschließt, brauchst du keinen
+eigenen Mistral-Schlüssel. Deine KI-Anfragen laufen dann über den KI-GenC-Server (Betrieb bei Scaleway, Paris,
+Frankreich) zu Mistral AI. Der Server leitet die Anfragen nur weiter und **speichert keine Inhalte** (keine
+Texte, Bilder oder Sprachaufnahmen). Gespeichert werden: eine nicht zurückrechenbare Kennung deines Kaufbelegs,
+der Tarif, das Ablaufdatum und der Verbrauch des laufenden Monats (Kosten und Anzahl der Anfragen). Zur
+Prüfung des Abos sendet die App den Kaufbeleg (Google Play) bzw. die Nummer des Kaufs (App Store) an den
+Server; dieser fragt bei Google bzw. Apple nach, ob das Abo läuft. Kauf und Zahlung wickeln Google Play bzw.
+der App Store ab – Zahlungsdaten erhält KI-GenC nicht. Ohne Abo wird nichts an diesen Server gesendet.
+
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir angeforderten Funktion) sowie
 deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.
 
@@ -61,6 +70,7 @@ deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.
 - **Mikrofon:** nur für Spracheingabe und Audioaufnahmen, wenn du sie startest
 - **Benachrichtigungen:** Erinnerungen an Aufgaben und (GitHub-Version) Update-Hinweise
 - **Kamera** (über die Kamera-App): nur wenn du ein Foto oder Video aufnimmst
+- **Käufe über Google Play** (nur Play-Store-Version): für das Abo KI-GenC Plus
 
 ## 6. Meldungen von KI-Inhalten
 

@@ -8,6 +8,11 @@ export const DEFAULT_PRICES = {
   models: {
     'mistral-small': [0.15, 0.6],
     'mistral-medium': [1.5, 7.5],
+    // Aus Mistrals Preisliste vom 22.12.2026:
+    'mistral-large': [0.7, 2.1],
+    'magistral-medium': [2.0, 5.0],
+    'magistral-small': [0.5, 1.5],
+    // Codestral und Devstral stehen dort nicht – für sie gilt der (hoch angesetzte) Ersatzpreis unten.
   },
   /** Für Modelle ohne Eintrag – bewusst hoch angesetzt, damit nichts unterschätzt wird. */
   fallback: [2.0, 8.0],
@@ -19,6 +24,14 @@ export const DEFAULT_PRICES = {
     conversation: 0.02,
   },
 };
+
+export const DEFAULT_ALLOWED_MODELS = ['mistral-*', 'codestral-*', 'devstral-*', 'magistral-*', 'ministral-*', 'pixtral-*', 'voxtral-*'];
+
+/** Prüft einen Modellnamen gegen die Freigabeliste (Einträge mit * am Ende sind Namensanfänge). */
+export function modelAllowed(allowed, model) {
+  const name = String(model ?? '');
+  return allowed.some((a) => (a.endsWith('*') ? name.startsWith(a.slice(0, -1)) : a === name));
+}
 
 function list(value, fallback) {
   const items = (value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -66,7 +79,9 @@ export function loadConfig(env = process.env) {
     testerBudgetUsd: number(env.TESTER_BUDGET_USD, 1.0),
     requestsPerMinute: number(env.REQUESTS_PER_MINUTE, 30),
     maxBodyBytes: number(env.MAX_BODY_MB, 20) * 1024 * 1024,
-    allowedModels: list(env.ALLOWED_MODELS, ['mistral-small-latest', 'mistral-medium-latest']),
+    // Freigegebene Modelle; ein Eintrag mit * am Ende gilt für alle Namen mit diesem Anfang.
+    // Standard: alle Modellfamilien, die die App nutzt (Entscheidung des Betreibers, 23.12.2026) – die Kosten begrenzt die Monatsgrenze.
+    allowedModels: list(env.ALLOWED_MODELS, DEFAULT_ALLOWED_MODELS),
     defaultModel: env.DEFAULT_MODEL || 'mistral-small-latest',
     prices,
   };

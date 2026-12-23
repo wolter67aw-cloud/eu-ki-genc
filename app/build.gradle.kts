@@ -173,4 +173,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Abo „KI-GenC Plus“: Kauf über Google Play – nur in der Play-Store-Variante (bringt die Berechtigung BILLING mit)
+    "playImplementation"(libs.play.billing)
 }

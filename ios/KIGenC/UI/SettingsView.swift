@@ -25,7 +25,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // KI-GenC Plus (Abo): erst sichtbar, wenn ein Plus-Server eingetragen ist
+                if PlusConfig.enabled { PlusSection() }
+
                 Section {
+                    if Beta.isExpired && !settings.hasKey {
+                        Text(L("Die Testphase ist beendet – der eingebaute Test-Schlüssel gilt nicht mehr. Trage hier deinen eigenen Mistral-Schlüssel ein."))
+                            .font(.callout).foregroundStyle(.orange)
+                    }
                     if settings.usesTestKey {
                         Text(L("✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. Du musst nichts eintragen. Optional kannst du deinen eigenen verwenden."))
                             .font(.callout).foregroundStyle(Theme.cyan)
@@ -151,7 +158,7 @@ struct SettingsView: View {
                 } header: { sectionTitle("Bilder") } footer: { Text(L("Mit Black-Forest-Labs-Schlüssel werden Fotos gesichtstreu bearbeitet (FLUX Kontext).")) }
                 .listRowBackground(Theme.card)
 
-                if Beta.isBeta {
+                if Beta.isBeta && !Beta.isExpired {
                     Section {
                         LabeledContent(L("Gültig bis"), value: Beta.expiryText)
                         LabeledContent(L("Verbleibend"), value: L("\(Beta.daysLeft) Tage"))

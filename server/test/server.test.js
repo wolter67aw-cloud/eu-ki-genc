@@ -320,3 +320,16 @@ test('Apple: signierte Anmeldung, Auswertung, Testumgebung als Ausweichweg', asy
   assert.deepEqual(urls, ['https://api.storekit.apple.com/inApps/v1/subscriptions/2000000123', 'https://api.storekit-sandbox.apple.com/inApps/v1/subscriptions/2000000123']);
   assert.equal((await a.verify('nicht-numerisch')).entitled, false);
 });
+
+test('Modell-Freigabe: alle Modellfamilien der App, fremde Namen nicht', async () => {
+  const { modelAllowed, DEFAULT_ALLOWED_MODELS, loadConfig } = await import('../src/config.js');
+  for (const m of ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest', 'codestral-latest',
+    'devstral-small-latest', 'devstral-medium-latest', 'magistral-medium-latest', 'voxtral-mini-latest']) {
+    assert.ok(modelAllowed(DEFAULT_ALLOWED_MODELS, m), m);
+  }
+  assert.equal(modelAllowed(DEFAULT_ALLOWED_MODELS, 'teures-modell'), false);
+  assert.equal(modelAllowed(DEFAULT_ALLOWED_MODELS, ''), false);
+  const strict = loadConfig({ ALLOWED_MODELS: 'mistral-small-latest' }).allowedModels;
+  assert.ok(modelAllowed(strict, 'mistral-small-latest'));
+  assert.equal(modelAllowed(strict, 'mistral-small-2506'), false);
+});

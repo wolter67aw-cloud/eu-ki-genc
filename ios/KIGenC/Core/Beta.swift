@@ -2,6 +2,9 @@ import Foundation
 import CryptoKit
 import CommonCrypto
 
+/// Seit 23.12.2026 (Entscheidung des Nutzers): Nach dem Ablaufdatum sperrt sich die App nicht mehr – es endet nur der eingebaute
+/// Test-Schlüssel. Die App bleibt mit eigenem Mistral-Schlüssel oder KI-GenC Plus nutzbar (wie die Play-Store-Version auf Android).
+/// Das Ablaufdatum selbst ist unverändert.
 /// Testversion: persönliche Zugangscodes (12 gemeinsame mit Android + 11 nur iPhone), gültig bis einschließlich 31.01.2027 (verlängert am 30.11.2026, vorher 05.12.2026).
 /// Seit 12.12.2026 zusätzlich automatisch freigeschalteter Test-Schlüssel (BetaAuto, Code aus GitHub-Secret) – kein Code nötig.
 enum Beta {
@@ -60,8 +63,12 @@ enum Beta {
         UserDefaults.standard.set(normalize(code), forKey: "beta_code")
     }
 
-    /// Gemeinsamer Mistral-Schlüssel der Testversion (nur im Arbeitsspeicher).
-    static var sharedKey: String?
+    /// Gemeinsamer Mistral-Schlüssel der Testversion (nur im Arbeitsspeicher). Nach dem Ende der Testphase nicht mehr nutzbar.
+    static var sharedKey: String? {
+        get { isExpired ? nil : unlockedKey }
+        set { unlockedKey = newValue }
+    }
+    private static var unlockedKey: String?
 
     static var hasSharedKey: Bool { isBeta && !BetaHashes.keyBlobs.isEmpty }
 
@@ -71,19 +78,26 @@ enum Beta {
     /// Schaltet den Test-Schlüssel frei: mit dem gespeicherten persönlichen Code, sonst automatisch.
     /// Ein eigener Schlüssel in den Optionen hat weiterhin Vorrang.
     static func ensureSharedKey() -> String? {
+        // Nach dem Ende der Testphase gibt es keinen Test-Schlüssel mehr (die App bleibt mit eigenem Schlüssel oder KI-GenC Plus nutzbar)
+        guard !isExpired else { return nil }
         if let sharedKey { return sharedKey }
         if let c = storedCode, let k = unlockSharedKey(c) { return k }
         return autoKeyAvailable ? unlockSharedKey(BetaAuto.code) : nil
     }
 
-    /// Gemeinsamer Black-Forest-Labs-Schlüssel der Testversion (nur im Arbeitsspeicher).
-    static var sharedBflKey: String?
+    /// Gemeinsamer Black-Forest-Labs-Schlüssel der Testversion (nur im Arbeitsspeicher). Nach dem Ende der Testphase nicht mehr nutzbar.
+    static var sharedBflKey: String? {
+        get { isExpired ? nil : unlockedBflKey }
+        set { unlockedBflKey = newValue }
+    }
+    private static var unlockedBflKey: String?
 
     static var hasSharedBflKey: Bool { isBeta && !BetaBflBlobs.value.isEmpty }
 
     /// Entschlüsselt die Test-Schlüssel (Mistral und – falls hinterlegt – Black Forest Labs) mit dem Zugangscode.
     /// Ohne gültigen Code nicht lesbar. Liefert den Mistral-Schlüssel.
     static func unlockSharedKey(_ code: String) -> String? {
+        guard !isExpired else { return nil }
         if hasSharedBflKey && sharedBflKey == nil {
             sharedBflKey = decrypt(code, salt: "kigenc-beta-bfl-v1", blobs: BetaBflBlobs.value)
         }

@@ -71,6 +71,7 @@ import androidx.compose.material3.Switch
 import eu.kigenc.app.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +117,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
     val settings by app.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     var showMemory by remember { mutableStateOf(false) }
+    var showPlus by remember { mutableStateOf(false) }
+    if (showPlus) PlusDialog(hasOwnKey = settings.ownApiKey.isNotBlank(), onDismiss = { showPlus = false })
     if (showMemory) MemoryDialog(onDismiss = { showMemory = false })
     var revokeConsent by remember { mutableStateOf(false) }
     if (revokeConsent) {
@@ -196,6 +199,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             contentPadding = padding,
             modifier = Modifier.fillMaxSize()
         ) {
+            // KI-GenC Plus (Abo): erst sichtbar, wenn ein Plus-Server eingetragen ist
+            if (eu.kigenc.app.plus.Plus.enabled) {
+                item { SectionTitle("KI-GenC Plus") }
+                item { SettingRow(Icons.Outlined.Star, "KI-GenC Plus", plusSummary()) { showPlus = true } }
+            }
             item { SectionTitle("Mistral AI") }
             item {
                 Card(

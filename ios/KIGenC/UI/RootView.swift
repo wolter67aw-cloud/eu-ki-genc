@@ -170,15 +170,10 @@ struct BetaGateView<Content: View>: View {
     @State private var error: String?
 
     var body: some View {
-        if !Beta.isBeta {
+        if !Beta.isBeta || Beta.isExpired {
+            // Nach dem Ende der Testphase bleibt die App offen: nutzbar mit eigenem Mistral-Schlüssel oder KI-GenC Plus.
+            // Es endet nur der eingebaute Test-Schlüssel (siehe Beta.sharedKey).
             content()
-        } else if Beta.isExpired {
-            gate {
-                Image(systemName: "hourglass.bottomhalf.filled").font(.system(size: 54)).foregroundStyle(Theme.cyan)
-                Text(L("Testphase beendet")).font(.title.bold())
-                Text(L("Die Testversion von KI-GenC war bis zum \(Beta.expiryText) gültig. Vielen Dank fürs Testen!"))
-                    .multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
-            }
         } else if unlocked || !Beta.codeRequired {
             if keyReady || (Beta.storedCode == nil && !Beta.autoKeyAvailable) {
                 content()

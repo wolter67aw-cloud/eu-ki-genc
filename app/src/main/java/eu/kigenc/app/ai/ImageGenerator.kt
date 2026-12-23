@@ -33,7 +33,7 @@ object ImageGenerator {
         val images = try {
             app.mistral.generateImagesDirect(s.apiKey, AppSettings.IMAGE_AGENT_MODEL, prompt)
         } catch (direct: MistralException) {
-            if (direct.code == 401 || direct.code == 429) throw explain(direct)
+            if (direct.code == 401 || direct.code == 429 || direct.fromPlus) throw explain(direct)
             try {
                 try {
                     app.mistral.generateImages(s.apiKey, agentId(app, s, forceNew = false), prompt)
@@ -61,7 +61,7 @@ object ImageGenerator {
                 val text = app.mistral.complete(s.apiKey, m, listOf(ApiMessage("user", instruction, extraImages = images))).trim()
                 if (text.isNotBlank()) return text.take(1800)
             } catch (e: MistralException) {
-                if (e.code == 401 || e.code == 429) throw e
+                if (e.code == 401 || e.code == 429 || e.fromPlus) throw e
                 last = e
             }
         }
@@ -154,7 +154,7 @@ object ImageGenerator {
         return withContext(Dispatchers.IO) { bytes.map { ImageUtils.saveGenerated(app, it) } }
     }
 
-    private fun explain(e: MistralException): MistralException = when (e.code) {
+    private fun explain(e: MistralException): MistralException = if (e.fromPlus) e else when (e.code) {
         402, 403 -> MistralException(
             e.code,
             "Bildgenerierung ist für dein Mistral-Konto nicht freigeschaltet (${e.code}) – im Gratis-Tarif oft nicht enthalten. " +

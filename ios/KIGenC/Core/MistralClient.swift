@@ -4,6 +4,8 @@ struct APIError: LocalizedError {
     let code: Int
     let message: String
     var retryAfter: Double? = nil
+    /// true, wenn die Meldung vom Plus-Server stammt (z. B. Monatsgrenze erreicht) – dann ist sie endgültig und wird unverändert gezeigt.
+    var fromPlus = false
     var errorDescription: String? { message }
 }
 
@@ -47,10 +49,19 @@ final class MistralClient {
         return URLSession(configuration: c)
     }()
 
+    /// Ziel einer Anfrage: Mistral direkt – oder der Plus-Server, wenn statt eines Schlüssels ein Plus-Ticket übergeben wird.
+    private func endpoint(_ path: String, key: String) -> (url: URL, token: String) {
+        if key.hasPrefix(PlusConfig.credentialPrefix), let url = URL(string: PlusConfig.serverURL + PlusConfig.mistralPath + path) {
+            return (url, String(key.dropFirst(PlusConfig.credentialPrefix.count)))
+        }
+        return (URL(string: base + path)!, key)
+    }
+
     private func request(_ path: String, key: String, method: String = "POST", body: [String: Any]? = nil, accept: String = "application/json") -> URLRequest {
-        var r = URLRequest(url: URL(string: base + path)!)
+        let target = endpoint(path, key: key)
+        var r = URLRequest(url: target.url)
         r.httpMethod = method
-        r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        r.setValue("Bearer \(target.token)", forHTTPHeaderField: "Authorization")
         r.setValue(accept, forHTTPHeaderField: "Accept")
         if let body {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -65,6 +76,13 @@ final class MistralClient {
             detail = (o["message"] as? String) ?? ((o["error"] as? [String: Any])?["message"] as? String) ?? (o["detail"] as? String) ?? ""
         }
         let retry = (headers["Retry-After"] as? String).flatMap(Double.init)
+        // Meldungen des Plus-Servers (Ticket abgelaufen, Monatsgrenze, zu viele Anfragen …) unverändert anzeigen
+        if let o = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+           let plusCode = o["code"] as? String, PlusConfig.serverCodes.contains(plusCode), !detail.isEmpty {
+            if plusCode == "budget" { Plus.shared.markExhausted() }
+            if plusCode == "no_session" { Plus.shared.invalidate() }
+            return APIError(code: status, message: detail, retryAfter: retry, fromPlus: true)
+        }
         let msg: String
         switch status {
         case 401: msg = "API-Schlüssel ungültig oder abgelaufen (401). Bitte in den Optionen prüfen."
@@ -235,7 +253,7 @@ final class MistralClient {
             return r
         } catch {
             if Task.isCancelled { throw error }
-            if let e = error as? APIError, e.code == 401 || e.code == 429 { throw error }
+            if let e = error as? APIError, e.code == 401 || e.code == 429 || e.fromPlus { throw error }
             let text = try await complete(key: key, model: fallbackModel,
                                           messages: fallback ?? [ApiMessage(role: "user", text: question)], temperature: 0.5)
             return ("_Websuche nicht verfügbar (\(friendly(error))) – Antwort aus dem Modellwissen, ohne aktuelle Quellen:_\n\n" + text, [])
@@ -342,9 +360,10 @@ final class MistralClient {
 
     func transcribe(key: String, data: Data, fileName: String, mime: String, language: String?) async throws -> String {
         let boundary = "----KIGenC\(Int(Date().timeIntervalSince1970))"
-        var r = URLRequest(url: URL(string: base + "/audio/transcriptions")!)
+        let target = endpoint("/audio/transcriptions", key: key)
+        var r = URLRequest(url: target.url)
         r.httpMethod = "POST"
-        r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        r.setValue("Bearer \(target.token)", forHTTPHeaderField: "Authorization")
         r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         var body = Data()
         func field(_ name: String, _ value: String) {

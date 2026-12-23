@@ -97,10 +97,19 @@ final class AppSettings: ObservableObject {
     var hasKey: Bool { !key.isEmpty }
     /// Eigener Schlüssel, sonst der Test-Schlüssel der Testversion.
     var key: String {
+        let withoutPlus = keyWithoutPlus
+        // KI-GenC Plus hat Vorrang. Ist die Monatsgrenze erreicht, dient ein vorhandener Schlüssel als Reserve.
+        if let ticket = Plus.shared.credential, !(Plus.shared.exhausted && !withoutPlus.isEmpty) { return ticket }
+        return withoutPlus
+    }
+    /// Eigener Schlüssel, sonst der Test-Schlüssel der Testversion – ohne KI-GenC Plus.
+    private var keyWithoutPlus: String {
         let own = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         return own.isEmpty ? (Beta.sharedKey ?? "") : own
     }
-    var usesTestKey: Bool { apiKey.trimmingCharacters(in: .whitespaces).isEmpty && Beta.sharedKey != nil }
+    /// true, wenn die KI-Anfragen gerade über KI-GenC Plus laufen.
+    var usesPlus: Bool { key.hasPrefix(PlusConfig.credentialPrefix) }
+    var usesTestKey: Bool { apiKey.trimmingCharacters(in: .whitespaces).isEmpty && Beta.sharedKey != nil && !usesPlus }
     /// Eigener Black-Forest-Labs-Schlüssel, sonst der Test-Schlüssel der Testversion.
     var effectiveBflKey: String {
         let own = bflKey.trimmingCharacters(in: .whitespacesAndNewlines)

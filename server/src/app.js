@@ -9,6 +9,7 @@
 import { signSession, verifySession, entitlementId, safeEqual } from './tokens.js';
 import { monthKey } from './store.js';
 import { costMicroUsd, extractUsage } from './pricing.js';
+import { modelAllowed } from './config.js';
 
 /** Erlaubte Mistral-Aufrufe – alles andere wird abgelehnt. */
 const ROUTES = [
@@ -186,7 +187,7 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
         const parsed = JSON.parse(body.toString('utf8'));
         if (typeof parsed.model === 'string') {
           // Nur freigegebene Modelle – alles andere läuft auf dem Standardmodell (Kostenkontrolle)
-          if (!config.allowedModels.includes(parsed.model)) parsed.model = config.defaultModel;
+          if (!modelAllowed(config.allowedModels, parsed.model)) parsed.model = config.defaultModel;
           model = parsed.model;
         }
         imageGeneration = JSON.stringify(parsed.tools ?? '').includes('image_generation');

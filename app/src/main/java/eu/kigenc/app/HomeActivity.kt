@@ -99,6 +99,7 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         launchingExternal = false
+        eu.kigenc.app.plus.Plus.refreshInBackground()
         if (shouldReset()) sessionId++
         prefs.edit().putLong("last_stop", 0L).putBoolean("left_by_user", false).apply()
     }
