@@ -1,0 +1,15 @@
+{
+  "name": "kigenc-plus-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KI-GenC Plus: hält den Mistral-Schlüssel, prüft Abos (Google Play, App Store) und Tester-Codes, setzt Monatsgrenzen.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

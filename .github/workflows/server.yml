@@ -1,0 +1,90 @@
+name: Plus-Server
+
+# Testet den Server für „KI-GenC Plus“ (Ordner server/) und lädt ihn – nur von main – zu Scaleway hoch.
+# Ohne das Secret SCW_SECRET_KEY und die Variable SCW_REGISTRY wird nur getestet und gebaut, nichts hochgeladen.
+on:
+  push:
+    branches: [ main, dev ]
+    paths: [ 'server/**', '.github/workflows/server.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plus-server-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      - name: Node 22 einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Abhängigkeiten installieren
+        working-directory: server
+        run: npm ci
+
+      - name: Tests
+        working-directory: server
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+        run: npm test
+
+      - name: Container-Abbild bauen
+        run: docker build -t kigenc-plus-server:${{ github.sha }} server
+
+      - name: Abbild starten und Lebenszeichen prüfen
+        run: |
+          docker run -d --name plus -p 8080:8080 \
+            -e MISTRAL_API_KEY=test -e SESSION_SECRET=0123456789abcdef0123456789abcdef \
+            -e DATABASE_URL=postgres://postgres:test@host.docker.internal:5432/postgres \
+            --add-host host.docker.internal:host-gateway kigenc-plus-server:${{ github.sha }}
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/healthz | grep -q '"ok":true'
+          docker logs plus | tail -5
+
+      - name: Zu Scaleway hochladen
+        if: github.ref == 'refs/heads/main'
+        env:
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SCW_REGISTRY: ${{ vars.SCW_REGISTRY }}
+          SCW_CONTAINER_ID: ${{ vars.SCW_CONTAINER_ID }}
+          SCW_REGION: ${{ vars.SCW_REGION || 'fr-par' }}
+        run: |
+          if [ -z "$SCW_SECRET_KEY" ] || [ -z "$SCW_REGISTRY" ]; then
+            echo "::notice::SCW_SECRET_KEY oder SCW_REGISTRY fehlt – Abbild wurde nur gebaut, nicht hochgeladen."
+            exit 0
+          fi
+          docker login "$SCW_REGISTRY" -u nologin --password-stdin <<< "$SCW_SECRET_KEY"
+          for tag in latest "${GITHUB_SHA::12}"; do
+            docker tag "kigenc-plus-server:$GITHUB_SHA" "$SCW_REGISTRY/plus-server:$tag"
+            docker push "$SCW_REGISTRY/plus-server:$tag"
+          done
+          echo "Abbild hochgeladen: $SCW_REGISTRY/plus-server:latest"
+          if [ -n "$SCW_CONTAINER_ID" ]; then
+            # Neustart mit dem neuen Abbild (noch nicht erprobt – schlägt er fehl, im Scaleway-Konto auf „Deploy“ klicken)
+            code=$(curl -sS -o /tmp/deploy.json -w '%{http_code}' -X POST \
+              -H "X-Auth-Token: $SCW_SECRET_KEY" -H 'Content-Type: application/json' -d '{}' \
+              "https://api.scaleway.com/containers/v1beta1/regions/$SCW_REGION/containers/$SCW_CONTAINER_ID/deploy")
+            if [ "$code" = "200" ]; then echo "Container wird neu gestartet."; else
+              echo "::warning::Neustart per API fehlgeschlagen ($code) – bitte im Scaleway-Konto beim Container auf „Deploy“ klicken."
+            fi
+          else
+            echo "::notice::Variable SCW_CONTAINER_ID fehlt – Container bitte im Scaleway-Konto neu starten („Deploy“)."
+          fi
