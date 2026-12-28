@@ -3,6 +3,20 @@
 package eu.kigenc.app.ui.settings
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
+import eu.kigenc.app.ui.components.Hue
+import eu.kigenc.app.ui.components.IconTile
+import eu.kigenc.app.ui.components.SectionLabel
 import eu.kigenc.app.ui.components.shareText
 import eu.kigenc.app.data.ErrorLog
 import eu.kigenc.app.data.BackupManager
@@ -194,394 +208,484 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    // Neues Design: Übersicht aus kurzen Zeilen (aktueller Wert rechts), Details auf Unterseiten
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+    val overviewState = rememberLazyListState()
+    val pageTitle = when (page) {
+        "key" -> "Mistral-Schlüssel"
+        "design" -> "Design"
+        "icon" -> "App-Symbol"
+        "language" -> "App-Sprache"
+        "textsize" -> "Schriftgröße"
+        "music" -> "Musik beim Start"
+        "memory" -> "Gedächtnis"
+        "beta" -> "Testversion"
+        "updates" -> "Updates"
+        "data" -> "Daten sichern & löschen"
+        "privacy" -> "Datenschutz"
+        else -> "Einstellungen"
+    }
+
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Einstellungen", fontWeight = FontWeight.SemiBold) }) }
+        topBar = {
+            TopAppBar(
+                title = { Text(pageTitle, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    if (page != null) {
+                        IconButton(onClick = { page = null }) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, eu.kigenc.app.i18n.I18n.tr("Zurück"))
+                        }
+                    }
+                },
+            )
+        }
     ) { padding ->
+        key(page) {
         LazyColumn(
+            state = if (page == null) overviewState else rememberLazyListState(),
             contentPadding = padding,
             modifier = Modifier.fillMaxSize()
         ) {
-            // KI-GenC Plus (Abo): vorerst nur für Tester sichtbar (siehe PlusConfig.PUBLIC)
-            if (eu.kigenc.app.plus.Plus.visible(plusPreview, plusState)) {
-                item { SectionTitle("KI-GenC Plus") }
-                item { SettingRow(Icons.Outlined.Star, "KI-GenC Plus", plusSummary()) { showPlus = true } }
-            }
-            item { SectionTitle("Mistral AI") }
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // Play-Version: Tester schalten mit ihrem Zugangscode den Test-Schlüssel frei
-                        if (eu.kigenc.app.ui.Beta.codeUnlock && settings.ownApiKey.isBlank()) {
-                            eu.kigenc.app.ui.TesterCodeField(onUnlocked = { keyStatus = true to "Tester-Zugang aktiv ✓" })
+            when (page) {
+                null -> {
+                    // KI-GenC Plus (Abo): vorerst nur für Tester sichtbar (siehe PlusConfig.PUBLIC)
+                    if (eu.kigenc.app.plus.Plus.visible(plusPreview, plusState)) {
+                        item { OverviewLabel("KI-GenC Plus") }
+                        item { SettingRow(Icons.Outlined.Star, "KI-GenC Plus", plusSummary()) { showPlus = true } }
+                    }
+                    item { OverviewLabel("Darstellung") }
+                    item {
+                        val d = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
+                        NavRow(Icons.Outlined.Palette, Hue.VIOLET, "Design", if (settings.dynamicColor) "Material You" else d.name) { page = "design" }
+                    }
+                    item {
+                        val iconLabel = remember { eu.kigenc.app.data.AppIcons.current(context).label }
+                        NavRow(Icons.Outlined.Apps, Hue.PINK, "App-Symbol", iconLabel) { page = "icon" }
+                    }
+                    item {
+                        val c = eu.kigenc.app.i18n.I18n.choice
+                        val name = eu.kigenc.app.i18n.I18n.LANGUAGES.firstOrNull { it.first == c }?.second ?: "Gerätesprache"
+                        // Sprachnamen nicht übersetzen – außer „Gerätesprache“
+                        NavRow(Icons.Outlined.Language, Hue.BLUE, "App-Sprache", name, translateValue = c == "system") { page = "language" }
+                    }
+                    item {
+                        NavRow(
+                            Icons.Outlined.FormatSize, Hue.TEAL, "Schriftgröße",
+                            eu.kigenc.app.ui.theme.TEXT_SIZES.getOrNull(settings.textSize)?.first ?: "Normal",
+                        ) { page = "textsize" }
+                    }
+                    item {
+                        NavRow(
+                            Icons.Outlined.MusicNote, Hue.ORANGE, "Musik beim Start",
+                            if (settings.startMusic) eu.kigenc.app.data.MUSIC_GENRES.firstOrNull { it.first == settings.musicGenre }?.second ?: "An" else "Aus",
+                        ) { page = "music" }
+                    }
+
+                    item { OverviewLabel("KI & Assistent") }
+                    item {
+                        NavRow(
+                            Icons.Outlined.Key, Hue.CYAN, "Mistral-Schlüssel",
+                            when {
+                                settings.plus -> "KI-GenC Plus"
+                                settings.ownApiKey.isNotBlank() -> "Eigener Schlüssel"
+                                settings.usesTestKey -> "Test-Schlüssel"
+                                else -> "Fehlt"
+                            },
+                        ) { page = "key" }
+                    }
+                    item { NavRow(Icons.Outlined.AutoAwesome, Hue.VIOLET, "Chat-Modell", settings.chatModel, translateValue = false) { modelPicker = "chat" } }
+                    item { NavRow(Icons.Outlined.Code, Hue.GREEN, "Code-Modell", settings.codeModel, translateValue = false) { modelPicker = "code" } }
+                    item { NavRow(Icons.Outlined.Image, Hue.PINK, "Bildgenerator", imageProviderLabel(settings.imageProvider)) { showImageProvider = true } }
+                    item {
+                        NavRow(Icons.Outlined.Psychology, Hue.AMBER, "Gedächtnis", if (settings.memoryEnabled) "An" else "Aus") { page = "memory" }
+                    }
+                    item {
+                        ToggleRow(Icons.Outlined.RecordVoiceOver, Hue.BLUE, "Antworten vorlesen", settings.autoSpeak) {
+                            scope.launch { app.settings.setAutoSpeak(it) }
                         }
-                        if (settings.usesTestKey && eu.kigenc.app.ui.Beta.isBeta) {
-                            Text(
-                                "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. " +
-                                    "Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary
-                            )
+                    }
+
+                    item { OverviewLabel("Daten & Hilfe") }
+                    if (eu.kigenc.app.ui.Beta.isBeta) {
+                        item {
+                            NavRow(Icons.Outlined.Science, Hue.ORANGE, "Testversion", "Noch ${eu.kigenc.app.ui.Beta.daysLeft()} Tage") { page = "beta" }
                         }
-                        OutlinedTextField(
-                            value = keyInput,
-                            onValueChange = { keyInput = it; keyStatus = null },
-                            label = { Text("API-Schlüssel") },
-                            leadingIcon = { Icon(Icons.Outlined.Key, null) },
-                            trailingIcon = {
-                                IconButton(onClick = { showKey = !showKey }) {
-                                    Icon(
-                                        if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        if (showKey) "Verbergen" else "Anzeigen"
+                    }
+                    item {
+                        NavRow(
+                            Icons.Outlined.SystemUpdate, Hue.GREEN, "Updates",
+                            (updateState as? UpdateState.Available)?.let { "Version ${it.info.versionName} verfügbar" } ?: app.updates.currentVersionName,
+                            translateValue = updateState is UpdateState.Available,
+                        ) { page = "updates" }
+                    }
+                    item { NavRow(Icons.Outlined.NewReleases, Hue.VIOLET, "Was ist neu?", null) { showWhatsNew = true } }
+                    item { NavRow(Icons.Outlined.Backup, Hue.TEAL, "Daten sichern & löschen", null) { page = "data" } }
+                    item { NavRow(Icons.Outlined.Shield, Hue.BLUE, "Datenschutz", "EU · ohne Tracking") { page = "privacy" } }
+                    item { NavRow(Icons.Outlined.BugReport, Hue.ORANGE, "Fehlerprotokoll", null) { showLog = true } }
+                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+                    item {
+                        ListItem(
+                            leadingContent = { EuFlag(Modifier.height(20.dp)) },
+                            headlineContent = { Text("KI-GenC ${app.updates.currentVersionName}") },
+                            supportingContent = {
+                                Text(
+                                    "Unabhängige App – kein offizielles Angebot der Europäischen Union.\n" +
+                                        "Kotlin · Jetpack Compose · Material 3 · Mistral AI\n" +
+                                        (if (app.updates.repo.isNotBlank()) "Updates: github.com/${app.updates.repo}" else "")
+                                )
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                }
+                "key" -> {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                // Play-Version: Tester schalten mit ihrem Zugangscode den Test-Schlüssel frei
+                                if (eu.kigenc.app.ui.Beta.codeUnlock && settings.ownApiKey.isBlank()) {
+                                    eu.kigenc.app.ui.TesterCodeField(onUnlocked = { keyStatus = true to "Tester-Zugang aktiv ✓" })
+                                }
+                                if (settings.usesTestKey && eu.kigenc.app.ui.Beta.isBeta) {
+                                    Text(
+                                        "✓ Test-Schlüssel aktiv – für die Testversion ist bereits ein Mistral-Schlüssel hinterlegt. " +
+                                            "Du musst nichts eintragen. Optional kannst du hier deinen eigenen Schlüssel verwenden.",
+                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary
                                     )
                                 }
-                            },
-                            singleLine = true,
-                            enabled = keyLoaded,
-                            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Button(
-                                onClick = {
-                                    scope.launch { app.settings.setApiKey(keyInput) }
-                                    if (keyInput.isNotBlank()) testKey(keyInput)
-                                },
-                                enabled = keyLoaded && !testing
-                            ) { Text("Speichern & testen") }
-                            Spacer(Modifier.size(12.dp))
-                            if (testing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                        }
-                        keyStatus?.let { (ok, msg) ->
-                            Text(
-                                msg,
-                                color = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Text(
-                            "Noch keinen Schlüssel? Auf console.mistral.ai kostenlos registrieren, " +
-                                "unter „API Keys“ einen Schlüssel erstellen und hier einfügen.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        TextButton(onClick = { uri.openUri("https://console.mistral.ai/api-keys") }) {
-                            Text("Schlüssel bei Mistral erstellen")
-                        }
-                    }
-                }
-            }
-            item {
-                SettingRow(Icons.Outlined.AutoAwesome, "Chat-Modell", settings.chatModel) { modelPicker = "chat" }
-            }
-            item {
-                SettingRow(Icons.Outlined.Code, "Code-Modell", settings.codeModel) { modelPicker = "code" }
-            }
-            item {
-                SettingRow(Icons.Outlined.Palette, "Bildgenerator", imageProviderLabel(settings.imageProvider)) { showImageProvider = true }
-            }
-
-            if (eu.kigenc.app.ui.Beta.isBeta) {
-                item { SectionTitle("Testversion") }
-                item {
-                    ListItem(
-                        leadingContent = { Icon(Icons.Outlined.Science, null) },
-                        headlineContent = { Text("Gültig bis ${eu.kigenc.app.ui.Beta.expiryText()}") },
-                        supportingContent = { Text("Noch ${eu.kigenc.app.ui.Beta.daysLeft()} Tage · Code ${eu.kigenc.app.ui.Beta.storedCode(context) ?: "–"}") },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                    )
-                }
-                item {
-                    ListItem(
-                        leadingContent = { Icon(Icons.Outlined.Feedback, null) },
-                        headlineContent = { Text("Feedback senden") },
-                        supportingContent = { Text("Was gefällt dir, was funktioniert nicht?") },
-                        modifier = Modifier.clickable {
-                            // Per WhatsApp, E-Mail usw. an die Person schicken, von der du die Testversion hast.
-                            context.shareText(
-                                "Feedback zu KI-GenC (Testversion ${eu.kigenc.app.BuildConfig.VERSION_NAME}, " +
-                                    "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}):\n\n"
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                    )
-                }
-            }
-            item { SectionTitle("Design") }
-            item {
-                Text(
-                    "Wähle eine Oberfläche – wie die Skins eines Synthesizers. Die Änderung gilt sofort.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                )
-            }
-            item {
-                val current = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
-                AppearanceChooser(
-                    mode = when {
-                        settings.dynamicColor -> ""
-                        settings.appearance == "auto" -> "auto"
-                        current.dark -> "dark"
-                        else -> "light"
-                    },
-                ) { mode ->
-                    scope.launch {
-                        app.settings.setAppearance(mode, current.id, current.dark)
-                        if (settings.dynamicColor) app.settings.setDynamicColor(false)
-                    }
-                }
-            }
-            item {
-                DesignPicker(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()), enabled = !settings.dynamicColor) { d ->
-                    scope.launch {
-                        app.settings.chooseDesign(d.id, d.dark)
-                        if (settings.dynamicColor) app.settings.setDynamicColor(false)
-                    }
-                }
-            }
-            item { SectionTitle("App-Symbol") }
-            item {
-                var currentIcon by remember { mutableStateOf(eu.kigenc.app.data.AppIcons.current(context).id) }
-                val design = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
-                Column {
-                    Text(
-                        "Symbol auf dem Startbildschirm. Nach dem Wechsel kann es einige Sekunden dauern, bis es erscheint – ggf. das Symbol neu auf den Startbildschirm ziehen.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                    )
-                    AppIconPicker(currentIcon) { icon ->
-                        eu.kigenc.app.data.AppIcons.apply(context, icon.id)
-                        currentIcon = icon.id
-                    }
-                    if (design.iconId != currentIcon) {
-                        TextButton(
-                            onClick = { eu.kigenc.app.data.AppIcons.apply(context, design.iconId); currentIcon = design.iconId },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        ) { Text("Symbol passend zum Design „${design.name}“ verwenden") }
-                    }
-                }
-            }
-            item { SectionTitle("Darstellung & Sprache") }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                item {
-                    SwitchRow(Icons.Outlined.Palette, "Material-You-Farben", "Statt eines Designs die Farben deines Hintergrundbilds nutzen", settings.dynamicColor) {
-                        scope.launch { app.settings.setDynamicColor(it) }
-                    }
-                }
-            }
-            item {
-                LanguageChooser()
-            }
-            item {
-                TextSizeChooser(settings.textSize) { step -> scope.launch { app.settings.setTextSize(step) } }
-            }
-            item {
-                SwitchRow(Icons.Outlined.RecordVoiceOver, "Antworten automatisch vorlesen", "Nutzt die Sprachausgabe deines Geräts", settings.autoSpeak) {
-                    scope.launch { app.settings.setAutoSpeak(it) }
-                }
-            }
-
-            item { SectionTitle("Gedächtnis") }
-            item {
-                SwitchRow(
-                    Icons.Outlined.Psychology, "Gedächtnis nutzen",
-                    "Die KI kennt in jedem Chat, was sie sich über dich gemerkt hat. Sag z. B. „Merk dir, dass …“",
-                    settings.memoryEnabled
-                ) { scope.launch { app.settings.setMemoryEnabled(it) } }
-            }
-            if (settings.memoryEnabled) {
-                item {
-                    SwitchRow(
-                        Icons.Outlined.AutoAwesome, "Automatisch dazulernen",
-                        "Erkennt in deinen Nachrichten Dinge wie Name, Beruf oder Vorlieben – keine sensiblen Angaben",
-                        settings.memoryAuto
-                    ) { scope.launch { app.settings.setMemoryAuto(it) } }
-                }
-            }
-            item {
-                val facts by app.memory.facts.collectAsStateWithLifecycle()
-                SettingRow(
-                    Icons.Outlined.Psychology, "Gemerktes ansehen und bearbeiten",
-                    if (facts.isEmpty()) "Noch nichts gemerkt" else "${facts.size} Einträge – nur auf diesem Gerät gespeichert",
-                ) { showMemory = true }
-            }
-
-            item { SectionTitle("Musik beim Start") }
-            item {
-                SwitchRow(
-                    Icons.Outlined.MusicNote, "Nr. 1 der Charts abspielen",
-                    "Beim Öffnen der App läuft eine 30-Sekunden-Hörprobe (Deezer) – nicht im Lautlos-Modus und nicht, wenn schon Musik läuft",
-                    settings.startMusic
-                ) { scope.launch { app.settings.setStartMusic(it) } }
-            }
-            if (settings.startMusic) {
-                item { MusicGenreChooser(settings.musicGenre) { id -> scope.launch { app.settings.setMusicGenre(id) } } }
-            }
-
-            item { SectionTitle("Updates") }
-            item {
-                SwitchRow(Icons.Outlined.SystemUpdate, "Automatisch aktualisieren", "Sucht regelmäßig nach neuen Versionen", settings.autoUpdate) {
-                    scope.launch { app.settings.setAutoUpdate(it) }
-                }
-            }
-            if (settings.autoUpdate) {
-                item {
-                    SwitchRow(
-                        Icons.Outlined.SystemUpdate, "Im Hintergrund installieren",
-                        "Neue Versionen werden installiert, während du die App nicht nutzt – ohne Nachfrage, soweit Android es erlaubt",
-                        settings.autoInstall
-                    ) { scope.launch { app.settings.setAutoInstall(it) } }
-                }
-            }
-            item {
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Installierte Version: ${app.updates.currentVersionName} (Build ${app.updates.currentVersionCode})",
-                        style = MaterialTheme.typography.bodyMedium,
-                        // Fünfmal tippen schaltet die Plus-Vorschau für Tester frei (solange Plus noch nicht öffentlich ist)
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            versionTaps++
-                            if (versionTaps >= 5) {
-                                versionTaps = 0
-                                if (eu.kigenc.app.plus.Plus.enabled) {
-                                    eu.kigenc.app.plus.Plus.unlockPreview()
-                                    showPlus = true
+                                OutlinedTextField(
+                                    value = keyInput,
+                                    onValueChange = { keyInput = it; keyStatus = null },
+                                    label = { Text("API-Schlüssel") },
+                                    leadingIcon = { Icon(Icons.Outlined.Key, null) },
+                                    trailingIcon = {
+                                        IconButton(onClick = { showKey = !showKey }) {
+                                            Icon(
+                                                if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                                if (showKey) "Verbergen" else "Anzeigen"
+                                            )
+                                        }
+                                    },
+                                    singleLine = true,
+                                    enabled = keyLoaded,
+                                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch { app.settings.setApiKey(keyInput) }
+                                            if (keyInput.isNotBlank()) testKey(keyInput)
+                                        },
+                                        enabled = keyLoaded && !testing
+                                    ) { Text("Speichern & testen") }
+                                    Spacer(Modifier.size(12.dp))
+                                    if (testing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                                }
+                                keyStatus?.let { (ok, msg) ->
+                                    Text(
+                                        msg,
+                                        color = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Text(
+                                    "Noch keinen Schlüssel? Auf console.mistral.ai kostenlos registrieren, " +
+                                        "unter „API Keys“ einen Schlüssel erstellen und hier einfügen.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(onClick = { uri.openUri("https://console.mistral.ai/api-keys") }) {
+                                    Text("Schlüssel bei Mistral erstellen")
                                 }
                             }
                         }
-                    )
-                    val statusText = when (val s = updateState) {
-                        UpdateState.Checking -> "Suche nach Updates …"
-                        UpdateState.UpToDate -> "Du hast die neueste Version ✓"
-                        UpdateState.NotConfigured -> if (eu.kigenc.app.BuildConfig.SELF_UPDATE) "Diese Version wurde lokal gebaut – Selbst-Update ist deaktiviert." else "Updates erhältst du über Google Play."
-                        is UpdateState.Available -> "Version ${s.info.versionName} ist verfügbar."
-                        is UpdateState.Downloading -> "Lade herunter … ${(s.progress * 100).toInt()} %"
-                        is UpdateState.Installing -> "Installation läuft …"
-                        is UpdateState.NeedsPermission -> "Berechtigung zum Installieren erforderlich."
-                        is UpdateState.Failed -> s.message
-                        UpdateState.Idle -> null
                     }
-                    statusText?.let {
+                }
+                "design" -> {
+                    item {
                         Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (updateState is UpdateState.Failed) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            "Wähle eine Oberfläche – wie die Skins eines Synthesizers. Die Änderung gilt sofort.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                         )
                     }
-                    TextButton(onClick = { showWhatsNew = true }, contentPadding = PaddingValues(0.dp)) {
-                        Icon(Icons.Outlined.NewReleases, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Was ist neu?")
+                    item {
+                        val current = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
+                        AppearanceChooser(
+                            mode = when {
+                                settings.dynamicColor -> ""
+                                settings.appearance == "auto" -> "auto"
+                                current.dark -> "dark"
+                                else -> "light"
+                            },
+                        ) { mode ->
+                            scope.launch {
+                                app.settings.setAppearance(mode, current.id, current.dark)
+                                if (settings.dynamicColor) app.settings.setDynamicColor(false)
+                            }
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { scope.launch { app.updates.check(reportOffline = true) } },
-                            enabled = updateState !is UpdateState.Checking && updateState !is UpdateState.Downloading
-                        ) { Text("Nach Updates suchen") }
-                        (updateState as? UpdateState.Available)?.let { s ->
-                            Button(onClick = { scope.launch { app.updates.downloadAndInstall(s.info) } }) {
-                                Text("Installieren")
+                    item {
+                        DesignPicker(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()), enabled = !settings.dynamicColor) { d ->
+                            scope.launch {
+                                app.settings.chooseDesign(d.id, d.dark)
+                                if (settings.dynamicColor) app.settings.setDynamicColor(false)
+                            }
+                        }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        item {
+                            SwitchRow(Icons.Outlined.Palette, "Material-You-Farben", "Statt eines Designs die Farben deines Hintergrundbilds nutzen", settings.dynamicColor) {
+                                scope.launch { app.settings.setDynamicColor(it) }
                             }
                         }
                     }
                 }
-            }
-
-            item { SectionTitle("Daten & Datenschutz") }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Shield, null) },
-                    headlineContent = { Text("Europäisch & privat") },
-                    supportingContent = {
-                        Text(
-                            "Anfragen gehen ausschließlich an Mistral AI (Paris, Rechenzentren in der EU, DSGVO). " +
-                                "Dein Schlüssel wird mit dem Android-Keystore verschlüsselt. Unterhaltungen und Bilder " +
-                                "bleiben auf deinem Gerät. Es gibt keine Werbung und kein Tracking."
+                "icon" -> {
+                    item {
+                        var currentIcon by remember { mutableStateOf(eu.kigenc.app.data.AppIcons.current(context).id) }
+                        val design = eu.kigenc.app.ui.theme.designById(settings.effectiveDesign(androidx.compose.foundation.isSystemInDarkTheme()))
+                        Column {
+                            Text(
+                                "Symbol auf dem Startbildschirm. Nach dem Wechsel kann es einige Sekunden dauern, bis es erscheint – ggf. das Symbol neu auf den Startbildschirm ziehen.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                            )
+                            AppIconPicker(currentIcon) { icon ->
+                                eu.kigenc.app.data.AppIcons.apply(context, icon.id)
+                                currentIcon = icon.id
+                            }
+                            if (design.iconId != currentIcon) {
+                                TextButton(
+                                    onClick = { eu.kigenc.app.data.AppIcons.apply(context, design.iconId); currentIcon = design.iconId },
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                ) { Text("Symbol passend zum Design „${design.name}“ verwenden") }
+                            }
+                        }
+                    }
+                }
+                "language" -> {
+                    item {
+                        LanguageChooser()
+                    }
+                }
+                "textsize" -> {
+                    item {
+                        TextSizeChooser(settings.textSize) { step -> scope.launch { app.settings.setTextSize(step) } }
+                    }
+                }
+                "music" -> {
+                    item {
+                        SwitchRow(
+                            Icons.Outlined.MusicNote, "Nr. 1 der Charts abspielen",
+                            "Beim Öffnen der App läuft eine 30-Sekunden-Hörprobe (Deezer) – nicht im Lautlos-Modus und nicht, wenn schon Musik läuft",
+                            settings.startMusic
+                        ) { scope.launch { app.settings.setStartMusic(it) } }
+                    }
+                    if (settings.startMusic) {
+                        item { MusicGenreChooser(settings.musicGenre) { id -> scope.launch { app.settings.setMusicGenre(id) } } }
+                    }
+                }
+                "memory" -> {
+                    item {
+                        SwitchRow(
+                            Icons.Outlined.Psychology, "Gedächtnis nutzen",
+                            "Die KI kennt in jedem Chat, was sie sich über dich gemerkt hat. Sag z. B. „Merk dir, dass …“",
+                            settings.memoryEnabled
+                        ) { scope.launch { app.settings.setMemoryEnabled(it) } }
+                    }
+                    if (settings.memoryEnabled) {
+                        item {
+                            SwitchRow(
+                                Icons.Outlined.AutoAwesome, "Automatisch dazulernen",
+                                "Erkennt in deinen Nachrichten Dinge wie Name, Beruf oder Vorlieben – keine sensiblen Angaben",
+                                settings.memoryAuto
+                            ) { scope.launch { app.settings.setMemoryAuto(it) } }
+                        }
+                    }
+                    item {
+                        val facts by app.memory.facts.collectAsStateWithLifecycle()
+                        SettingRow(
+                            Icons.Outlined.Psychology, "Gemerktes ansehen und bearbeiten",
+                            if (facts.isEmpty()) "Noch nichts gemerkt" else "${facts.size} Einträge – nur auf diesem Gerät gespeichert",
+                        ) { showMemory = true }
+                    }
+                }
+                "beta" -> {
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Science, null) },
+                            headlineContent = { Text("Gültig bis ${eu.kigenc.app.ui.Beta.expiryText()}") },
+                            supportingContent = { Text("Noch ${eu.kigenc.app.ui.Beta.daysLeft()} Tage · Code ${eu.kigenc.app.ui.Beta.storedCode(context) ?: "–"}") },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
                         )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Policy, null) },
-                    headlineContent = { Text("Datenschutzerklärung") },
-                    modifier = Modifier.clickable {
-                        uri.openUri("https://github.com/${app.updates.repo.ifBlank { "wolter67aw-cloud/eu-ki-genc" }}/blob/main/docs/datenschutz.md")
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Shield, null) },
-                    headlineContent = { Text("Zustimmung zur KI-Nutzung") },
-                    supportingContent = { Text("Erteilt – antippen, um sie zu widerrufen") },
-                    modifier = Modifier.clickable { revokeConsent = true },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Backup, null) },
-                    headlineContent = { Text("Daten sichern") },
-                    supportingContent = { Text("Chats, Aufgaben, Bilder und Einstellungen als ZIP-Datei (ohne API-Schlüssel)") },
-                    modifier = Modifier.clickable {
-                        exportLauncher.launch("KI-GenC-Sicherung-${java.time.LocalDate.now()}.zip")
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Restore, null) },
-                    headlineContent = { Text("Daten wiederherstellen") },
-                    supportingContent = { Text("Aus einer KI-GenC-Sicherung (ZIP) einlesen") },
-                    modifier = Modifier.clickable { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.BugReport, null) },
-                    headlineContent = { Text("Fehlerprotokoll") },
-                    supportingContent = { Text("Fehler und Abstürze ansehen und an den Entwickler schicken") },
-                    modifier = Modifier.clickable { showLog = true },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item {
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
-                    headlineContent = { Text("Alle Unterhaltungen & Bilder löschen", color = MaterialTheme.colorScheme.error) },
-                    modifier = Modifier.clickable { confirmDelete = true },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
-            }
-            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-            item {
-                ListItem(
-                    leadingContent = { EuFlag(Modifier.height(20.dp)) },
-                    headlineContent = { Text("KI-GenC ${app.updates.currentVersionName}") },
-                    supportingContent = {
-                        Text(
-                            "Unabhängige App – kein offizielles Angebot der Europäischen Union.\n" +
-                                "Kotlin · Jetpack Compose · Material 3 · Mistral AI\n" +
-                                (if (app.updates.repo.isNotBlank()) "Updates: github.com/${app.updates.repo}" else "")
+                    }
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Feedback, null) },
+                            headlineContent = { Text("Feedback senden") },
+                            supportingContent = { Text("Was gefällt dir, was funktioniert nicht?") },
+                            modifier = Modifier.clickable {
+                                // Per WhatsApp, E-Mail usw. an die Person schicken, von der du die Testversion hast.
+                                context.shareText(
+                                    "Feedback zu KI-GenC (Testversion ${eu.kigenc.app.BuildConfig.VERSION_NAME}, " +
+                                        "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}):\n\n"
+                                )
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
                         )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
-                )
+                    }
+                }
+                "updates" -> {
+                    item {
+                        SwitchRow(Icons.Outlined.SystemUpdate, "Automatisch aktualisieren", "Sucht regelmäßig nach neuen Versionen", settings.autoUpdate) {
+                            scope.launch { app.settings.setAutoUpdate(it) }
+                        }
+                    }
+                    if (settings.autoUpdate) {
+                        item {
+                            SwitchRow(
+                                Icons.Outlined.SystemUpdate, "Im Hintergrund installieren",
+                                "Neue Versionen werden installiert, während du die App nicht nutzt – ohne Nachfrage, soweit Android es erlaubt",
+                                settings.autoInstall
+                            ) { scope.launch { app.settings.setAutoInstall(it) } }
+                        }
+                    }
+                    item {
+                        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Installierte Version: ${app.updates.currentVersionName} (Build ${app.updates.currentVersionCode})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                // Fünfmal tippen schaltet die Plus-Vorschau für Tester frei (solange Plus noch nicht öffentlich ist)
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    versionTaps++
+                                    if (versionTaps >= 5) {
+                                        versionTaps = 0
+                                        if (eu.kigenc.app.plus.Plus.enabled) {
+                                            eu.kigenc.app.plus.Plus.unlockPreview()
+                                            showPlus = true
+                                        }
+                                    }
+                                }
+                            )
+                            val statusText = when (val s = updateState) {
+                                UpdateState.Checking -> "Suche nach Updates …"
+                                UpdateState.UpToDate -> "Du hast die neueste Version ✓"
+                                UpdateState.NotConfigured -> if (eu.kigenc.app.BuildConfig.SELF_UPDATE) "Diese Version wurde lokal gebaut – Selbst-Update ist deaktiviert." else "Updates erhältst du über Google Play."
+                                is UpdateState.Available -> "Version ${s.info.versionName} ist verfügbar."
+                                is UpdateState.Downloading -> "Lade herunter … ${(s.progress * 100).toInt()} %"
+                                is UpdateState.Installing -> "Installation läuft …"
+                                is UpdateState.NeedsPermission -> "Berechtigung zum Installieren erforderlich."
+                                is UpdateState.Failed -> s.message
+                                UpdateState.Idle -> null
+                            }
+                            statusText?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (updateState is UpdateState.Failed) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { showWhatsNew = true }, contentPadding = PaddingValues(0.dp)) {
+                                Icon(Icons.Outlined.NewReleases, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Was ist neu?")
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { scope.launch { app.updates.check(reportOffline = true) } },
+                                    enabled = updateState !is UpdateState.Checking && updateState !is UpdateState.Downloading
+                                ) { Text("Nach Updates suchen") }
+                                (updateState as? UpdateState.Available)?.let { s ->
+                                    Button(onClick = { scope.launch { app.updates.downloadAndInstall(s.info) } }) {
+                                        Text("Installieren")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "data" -> {
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Backup, null) },
+                            headlineContent = { Text("Daten sichern") },
+                            supportingContent = { Text("Chats, Aufgaben, Bilder und Einstellungen als ZIP-Datei (ohne API-Schlüssel)") },
+                            modifier = Modifier.clickable {
+                                exportLauncher.launch("KI-GenC-Sicherung-${java.time.LocalDate.now()}.zip")
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Restore, null) },
+                            headlineContent = { Text("Daten wiederherstellen") },
+                            supportingContent = { Text("Aus einer KI-GenC-Sicherung (ZIP) einlesen") },
+                            modifier = Modifier.clickable { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
+                            headlineContent = { Text("Alle Unterhaltungen & Bilder löschen", color = MaterialTheme.colorScheme.error) },
+                            modifier = Modifier.clickable { confirmDelete = true },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                }
+                "privacy" -> {
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Shield, null) },
+                            headlineContent = { Text("Europäisch & privat") },
+                            supportingContent = {
+                                Text(
+                                    "Anfragen gehen ausschließlich an Mistral AI (Paris, Rechenzentren in der EU, DSGVO). " +
+                                        "Dein Schlüssel wird mit dem Android-Keystore verschlüsselt. Unterhaltungen und Bilder " +
+                                        "bleiben auf deinem Gerät. Es gibt keine Werbung und kein Tracking."
+                                )
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Policy, null) },
+                            headlineContent = { Text("Datenschutzerklärung") },
+                            modifier = Modifier.clickable {
+                                uri.openUri("https://github.com/${app.updates.repo.ifBlank { "wolter67aw-cloud/eu-ki-genc" }}/blob/main/docs/datenschutz.md")
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Outlined.Shield, null) },
+                            headlineContent = { Text("Zustimmung zur KI-Nutzung") },
+                            supportingContent = { Text("Erteilt – antippen, um sie zu widerrufen") },
+                            modifier = Modifier.clickable { revokeConsent = true },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                }
+                else -> {}
             }
+        }
         }
     }
 
@@ -951,15 +1055,55 @@ private fun MusicGenreChooser(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/** Abschnitts-Überschrift der Übersicht im neuen Design (klein, Großbuchstaben, für TalkBack als Überschrift). */
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)
-            .semantics { heading() }
+private fun OverviewLabel(text: String) {
+    SectionLabel(text, Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 6.dp))
+}
+
+/** Kurze Zeile der Übersicht: farbiges Symbol, Titel, aktueller Wert rechts und Pfeil zur Unterseite. */
+@Composable
+private fun NavRow(
+    icon: ImageVector,
+    hue: Hue,
+    title: String,
+    value: String?,
+    translateValue: Boolean = true,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        leadingContent = { IconTile(icon, hue, size = 36.dp) },
+        headlineContent = { Text(title) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!value.isNullOrBlank()) {
+                    val shown = if (translateValue) eu.kigenc.app.i18n.I18n.tr(value) else value
+                    androidx.compose.material3.Text(
+                        shown,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp),
+                    )
+                }
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+    )
+}
+
+/** Kurze Zeile der Übersicht mit Schalter (ohne Unterseite). */
+@Composable
+private fun ToggleRow(icon: ImageVector, hue: Hue, title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        leadingContent = { IconTile(icon, hue, size = 36.dp) },
+        headlineContent = { Text(title) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
     )
 }
 
