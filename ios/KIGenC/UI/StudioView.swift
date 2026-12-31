@@ -25,7 +25,7 @@ enum Templates {
     ]
 
     static let tones = ["Neutral", "Freundlich", "Förmlich", "Locker", "Überzeugend", "Kurz & knapp", "Ausführlich"]
-    static let languages = ["Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Tschechisch", "Dänisch", "Schwedisch", "Finnisch", "Griechisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch", "Litauisch", "Türkisch", "Ukrainisch", "Deutsch"]
+    static let languages = ["Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Deutsch", "Dänisch", "Schwedisch", "Norwegisch", "Finnisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch", "Litauisch", "Russisch", "Arabisch", "Chinesisch", "Japanisch", "Koreanisch", "Hindi"]
 }
 
 struct StudioView: View {

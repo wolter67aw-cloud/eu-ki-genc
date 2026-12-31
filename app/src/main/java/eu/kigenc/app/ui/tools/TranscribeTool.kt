@@ -158,7 +158,40 @@ class TranscribeViewModel(app: KiApp) : AiToolViewModel(app) {
     }
 }
 
-private val LANGUAGES = listOf(null to "Automatisch", "de" to "Deutsch", "en" to "Englisch", "fr" to "Französisch", "es" to "Spanisch", "it" to "Italienisch", "pl" to "Polnisch", "nl" to "Niederländisch")
+/** Sprachen der Transkription (Voxtral) – alle Sprachen der App-Liste, die Mistral dafür angibt (Kroatisch nicht). */
+private val LANGUAGES = listOf(
+    null to "Automatisch",
+    "de" to "Deutsch",
+    "en" to "Englisch",
+    "fr" to "Französisch",
+    "es" to "Spanisch",
+    "it" to "Italienisch",
+    "nl" to "Niederländisch",
+    "pl" to "Polnisch",
+    "pt" to "Portugiesisch",
+    "tr" to "Türkisch",
+    "uk" to "Ukrainisch",
+    "el" to "Griechisch",
+    "cs" to "Tschechisch",
+    "da" to "Dänisch",
+    "sv" to "Schwedisch",
+    "no" to "Norwegisch",
+    "fi" to "Finnisch",
+    "hu" to "Ungarisch",
+    "ro" to "Rumänisch",
+    "bg" to "Bulgarisch",
+    "sk" to "Slowakisch",
+    "sl" to "Slowenisch",
+    "et" to "Estnisch",
+    "lv" to "Lettisch",
+    "lt" to "Litauisch",
+    "ru" to "Russisch",
+    "ar" to "Arabisch",
+    "zh" to "Chinesisch",
+    "ja" to "Japanisch",
+    "ko" to "Koreanisch",
+    "hi" to "Hindi",
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

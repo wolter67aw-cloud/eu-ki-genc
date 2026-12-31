@@ -106,10 +106,11 @@ import eu.kigenc.app.ui.components.rememberCopyToClipboard
 import eu.kigenc.app.ui.components.shareImage
 import eu.kigenc.app.ui.components.shareText
 
+/** Zielsprachen der Übersetzung – dieselben 31 wie auf der Startseite. */
 private val LANGUAGES = listOf(
-    "Englische", "Deutsche", "Französische", "Spanische", "Italienische", "Niederländische", "Polnische",
-    "Portugiesische", "Tschechische", "Griechische", "Schwedische", "Dänische", "Kroatische", "Rumänische",
-    "Ungarische", "Türkische", "Ukrainische", "Russische", "Arabische", "Chinesische", "Japanische", "Koreanische", "Hindi"
+    "Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Deutsch",
+    "Dänisch", "Schwedisch", "Norwegisch", "Finnisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch",
+    "Litauisch", "Russisch", "Arabisch", "Chinesisch", "Japanisch", "Koreanisch", "Hindi",
 )
 
 private val STYLES = listOf(
@@ -192,7 +193,7 @@ private fun TextStudio(
     var input by rememberSaveable { mutableStateOf("") }
     var reportText by remember { mutableStateOf<String?>(null) }
     reportText?.let { ReportDialog(contentExcerpt = it, kind = "Text", onDismiss = { reportText = null }) }
-    var targetLanguage by rememberSaveable { mutableStateOf("Englische") }
+    var targetLanguage by rememberSaveable { mutableStateOf("Englisch") }
     var speechLang by rememberSaveable { mutableStateOf(eu.kigenc.app.i18n.I18n.speechTag()) }
     AnnounceWhenFinished(state.textBusy, state.error == null && state.textOutput.isNotEmpty(), "Text fertig – Ergebnis unten")
 

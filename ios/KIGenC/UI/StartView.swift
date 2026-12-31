@@ -36,7 +36,7 @@ struct StartCategory: Identifiable, Equatable {
 }
 
 private let lengthGroup = OptionGroup(key: "length", label: "Länge", options: ["Kurz", "Mittel", "Ausführlich"], defaultValue: "Mittel")
-private let languageGroup = OptionGroup(key: "language", label: "Sprache", options: ["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Türkisch"], defaultValue: "Deutsch")
+private let languageGroup = OptionGroup(key: "language", label: "Sprache", options: ["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Dänisch", "Schwedisch", "Norwegisch", "Finnisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch", "Litauisch", "Russisch", "Arabisch", "Chinesisch", "Japanisch", "Koreanisch", "Hindi"], defaultValue: "Deutsch")
 
 let startCategories: [StartCategory] = [
     StartCategory(id: "write", emoji: "✍️", title: "Schreiben", subtitle: "E-Mail, Brief, Bericht, Post …", mode: .text,

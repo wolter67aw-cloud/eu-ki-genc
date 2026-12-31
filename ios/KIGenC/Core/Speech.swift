@@ -50,8 +50,12 @@ final class Dictation: ObservableObject {
     static let languages: [(name: String, id: String)] = [
         ("Deutsch", "de-DE"), ("Englisch", "en-US"), ("Französisch", "fr-FR"), ("Spanisch", "es-ES"),
         ("Italienisch", "it-IT"), ("Niederländisch", "nl-NL"), ("Polnisch", "pl-PL"), ("Portugiesisch", "pt-PT"),
-        ("Türkisch", "tr-TR"), ("Ukrainisch", "uk-UA"), ("Russisch", "ru-RU"), ("Griechisch", "el-GR"),
-        ("Tschechisch", "cs-CZ"), ("Arabisch", "ar-SA"),
+        ("Türkisch", "tr-TR"), ("Ukrainisch", "uk-UA"), ("Griechisch", "el-GR"), ("Tschechisch", "cs-CZ"),
+        ("Dänisch", "da-DK"), ("Schwedisch", "sv-SE"), ("Norwegisch", "nb-NO"), ("Finnisch", "fi-FI"),
+        ("Ungarisch", "hu-HU"), ("Rumänisch", "ro-RO"), ("Kroatisch", "hr-HR"), ("Bulgarisch", "bg-BG"),
+        ("Slowakisch", "sk-SK"), ("Slowenisch", "sl-SI"), ("Estnisch", "et-EE"), ("Lettisch", "lv-LV"),
+        ("Litauisch", "lt-LT"), ("Russisch", "ru-RU"), ("Arabisch", "ar-SA"), ("Chinesisch", "zh-CN"),
+        ("Japanisch", "ja-JP"), ("Koreanisch", "ko-KR"), ("Hindi", "hi-IN"),
     ]
 
     static func languageName(_ id: String) -> String { languages.first { $0.id == id }?.name ?? id }

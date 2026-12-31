@@ -26,7 +26,7 @@ data class StartCategory(
 )
 
 private val LENGTH = OptionGroup("length", "Länge", listOf("Kurz", "Mittel", "Ausführlich"), "Mittel")
-private val LANGUAGE = OptionGroup("language", "Sprache", listOf("Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Türkisch"), "Deutsch")
+private val LANGUAGE = OptionGroup("language", "Sprache", listOf("Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Dänisch", "Schwedisch", "Norwegisch", "Finnisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch", "Litauisch", "Russisch", "Arabisch", "Chinesisch", "Japanisch", "Koreanisch", "Hindi"), "Deutsch")
 
 val START_CATEGORIES = listOf(
     StartCategory(

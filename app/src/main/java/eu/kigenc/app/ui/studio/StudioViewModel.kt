@@ -267,7 +267,7 @@ class StudioViewModel(private val app: KiApp) : ViewModel() {
                         ApiMessage(
                             "user",
                             Attachments.composePrompt(
-                                (if (template.id == "translate" && targetLanguage != null) "Übersetze ins $targetLanguage:\n\n" else "") +
+                                (if (template.id == "translate" && targetLanguage != null) "Übersetze nach $targetLanguage:\n\n" else "") +
                                     input.trim().ifBlank { "Bitte bearbeite die Anhänge entsprechend deiner Aufgabe." },
                                 attachments,
                                 MAX_IMAGES

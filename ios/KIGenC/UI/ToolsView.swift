@@ -614,8 +614,7 @@ struct TranscribeView: View {
                 if let source { Label(source.1, systemImage: "waveform").foregroundStyle(Theme.cyan) }
                 Picker(L("Sprache"), selection: $language) {
                     Text(L("Automatisch")).tag("")
-                    Text(L("Deutsch")).tag("de"); Text(L("Englisch")).tag("en"); Text(L("Französisch")).tag("fr")
-                    Text(L("Spanisch")).tag("es"); Text(L("Italienisch")).tag("it"); Text(L("Niederländisch")).tag("nl"); Text(L("Portugiesisch")).tag("pt")
+                    ForEach(TranscribeLanguages.all, id: \.code) { Text(L($0.name)).tag($0.code) }
                 }
                 .tint(Theme.cyan)
                 GradientButton(title: "Transkribieren", icon: "text.quote", busy: busy) { Task { await run() } }
@@ -1061,4 +1060,18 @@ enum Collage {
             }
         }
     }
+}
+
+/// Sprachen der Transkription (Voxtral) – alle Sprachen der App-Liste, die Mistral dafür angibt (Kroatisch nicht).
+enum TranscribeLanguages {
+    static let all: [(code: String, name: String)] = [
+        ("de", "Deutsch"), ("en", "Englisch"), ("fr", "Französisch"), ("es", "Spanisch"),
+        ("it", "Italienisch"), ("nl", "Niederländisch"), ("pl", "Polnisch"), ("pt", "Portugiesisch"),
+        ("tr", "Türkisch"), ("uk", "Ukrainisch"), ("el", "Griechisch"), ("cs", "Tschechisch"),
+        ("da", "Dänisch"), ("sv", "Schwedisch"), ("no", "Norwegisch"), ("fi", "Finnisch"),
+        ("hu", "Ungarisch"), ("ro", "Rumänisch"), ("bg", "Bulgarisch"), ("sk", "Slowakisch"),
+        ("sl", "Slowenisch"), ("et", "Estnisch"), ("lv", "Lettisch"), ("lt", "Litauisch"),
+        ("ru", "Russisch"), ("ar", "Arabisch"), ("zh", "Chinesisch"), ("ja", "Japanisch"),
+        ("ko", "Koreanisch"), ("hi", "Hindi"),
+    ]
 }
