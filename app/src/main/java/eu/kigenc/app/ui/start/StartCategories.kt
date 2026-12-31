@@ -44,7 +44,7 @@ val START_CATEGORIES = listOf(
         "translate", "🌍", "Übersetzen", "In 20+ Sprachen", StartMode.TEXT,
         "Text", "Text, der übersetzt werden soll",
         listOf(
-            OptionGroup("target", "Zielsprache", listOf("Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Deutsch"), "Englisch"),
+            OptionGroup("target", "Zielsprache", listOf("Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Deutsch", "Dänisch", "Schwedisch", "Norwegisch", "Finnisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch", "Litauisch", "Russisch", "Arabisch", "Chinesisch", "Japanisch", "Koreanisch", "Hindi"), "Englisch"),
             OptionGroup("style", "Stil", listOf("Natürlich", "Wörtlich", "Förmlich", "Locker"), "Natürlich"),
         ),
         instruction = "Übersetze den Text. Gib nur die Übersetzung aus, danach (falls sinnvoll) kurze Hinweise zu Begriffen.",

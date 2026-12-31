@@ -52,7 +52,7 @@ let startCategories: [StartCategory] = [
     StartCategory(id: "translate", emoji: "🌍", title: "Übersetzen", subtitle: "In 20+ Sprachen", mode: .text,
                   contentLabel: "Text", contentHint: "Text, der übersetzt werden soll",
                   groups: [
-                    OptionGroup(key: "target", label: "Zielsprache", options: ["Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Deutsch"], defaultValue: "Englisch"),
+                    OptionGroup(key: "target", label: "Zielsprache", options: ["Englisch", "Französisch", "Spanisch", "Italienisch", "Niederländisch", "Polnisch", "Portugiesisch", "Türkisch", "Ukrainisch", "Griechisch", "Tschechisch", "Deutsch", "Dänisch", "Schwedisch", "Norwegisch", "Finnisch", "Ungarisch", "Rumänisch", "Kroatisch", "Bulgarisch", "Slowakisch", "Slowenisch", "Estnisch", "Lettisch", "Litauisch", "Russisch", "Arabisch", "Chinesisch", "Japanisch", "Koreanisch", "Hindi"], defaultValue: "Englisch"),
                     OptionGroup(key: "style", label: "Stil", options: ["Natürlich", "Wörtlich", "Förmlich", "Locker"], defaultValue: "Natürlich"),
                   ],
                   instruction: "Übersetze den Text. Gib nur die Übersetzung aus, danach (falls sinnvoll) kurze Hinweise zu Begriffen."),
