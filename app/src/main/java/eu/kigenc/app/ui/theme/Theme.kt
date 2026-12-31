@@ -267,6 +267,10 @@ fun KiTheme(dynamicColor: Boolean = false, designId: String? = null, textSize: I
         LocalDesign provides design,
         // Größere Schrift in der App: nur Text (sp) wächst, Abstände und Symbole (dp) bleiben gleich.
         LocalDensity provides Density(density.density, density.fontScale * factor),
+        // Arabisch: Oberfläche von rechts nach links (sonst bleibt die Richtung des Geräts)
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (eu.kigenc.app.i18n.I18n.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl
+            else androidx.compose.ui.platform.LocalLayoutDirection.current,
     ) {
         MaterialTheme(
             colorScheme = scheme,

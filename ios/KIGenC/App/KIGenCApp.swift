@@ -14,6 +14,7 @@ struct KIGenCApp: App {
             }
             .id(settings.design + "|" + settings.appLanguage) // Design oder Sprache gewechselt → Oberfläche neu aufbauen
             .modifier(AppTextSize(steps: settings.textSize))
+            .modifier(AppLayoutDirection())
             .environmentObject(settings)
             .environmentObject(session)
             .preferredColorScheme(AppDesign.byID(settings.design).dark ? .dark : .light)
@@ -42,6 +43,17 @@ struct AppTextSize: ViewModifier {
         let index = all.firstIndex(of: deviceSize) ?? all.startIndex
         let target = all[min(index + max(steps, 0), all.count - 1)]
         content.dynamicTypeSize(target)
+    }
+}
+
+/// Arabisch: Oberfläche von rechts nach links; sonst bleibt die Richtung des Geräts.
+struct AppLayoutDirection: ViewModifier {
+    func body(content: Content) -> some View {
+        if I18n.isRTL {
+            content.environment(\.layoutDirection, .rightToLeft)
+        } else {
+            content
+        }
     }
 }
 

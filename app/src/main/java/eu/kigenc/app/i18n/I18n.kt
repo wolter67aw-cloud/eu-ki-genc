@@ -27,6 +27,27 @@ object I18n {
         "pt" to "Português",
         "cs" to "Čeština",
         "sv" to "Svenska",
+        "tr" to "Türkçe",
+        "uk" to "Українська",
+        "el" to "Ελληνικά",
+        "da" to "Dansk",
+        "nb" to "Norsk",
+        "fi" to "Suomi",
+        "hu" to "Magyar",
+        "ro" to "Română",
+        "hr" to "Hrvatski",
+        "bg" to "Български",
+        "sk" to "Slovenčina",
+        "sl" to "Slovenščina",
+        "et" to "Eesti",
+        "lv" to "Latviešu",
+        "lt" to "Lietuvių",
+        "ru" to "Русский",
+        "ar" to "العربية",
+        "zh" to "中文",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "hi" to "हिन्दी",
     )
     private val SUPPORTED = LANGUAGES.map { it.first }.filter { it != "system" }.toSet()
 
@@ -34,12 +55,20 @@ object I18n {
     private val NAME_DE = mapOf(
         "en" to "Englisch", "fr" to "Französisch", "it" to "Italienisch", "es" to "Spanisch", "nl" to "Niederländisch",
         "pl" to "Polnisch", "pt" to "Portugiesisch", "cs" to "Tschechisch", "sv" to "Schwedisch",
+        "tr" to "Türkisch", "uk" to "Ukrainisch", "el" to "Griechisch", "da" to "Dänisch", "nb" to "Norwegisch", "fi" to "Finnisch",
+        "hu" to "Ungarisch", "ro" to "Rumänisch", "hr" to "Kroatisch", "bg" to "Bulgarisch", "sk" to "Slowakisch", "sl" to "Slowenisch",
+        "et" to "Estnisch", "lv" to "Lettisch", "lt" to "Litauisch", "ru" to "Russisch", "ar" to "Arabisch", "zh" to "Chinesisch",
+        "ja" to "Japanisch", "ko" to "Koreanisch", "hi" to "Hindi",
     )
 
     /** Spracherkennung/Vorlesen: BCP-47-Tag je App-Sprache. */
     private val SPEECH_TAG = mapOf(
         "de" to "de-DE", "en" to "en-GB", "fr" to "fr-FR", "it" to "it-IT", "es" to "es-ES", "nl" to "nl-NL",
         "pl" to "pl-PL", "pt" to "pt-PT", "cs" to "cs-CZ", "sv" to "sv-SE",
+        "tr" to "tr-TR", "uk" to "uk-UA", "el" to "el-GR", "da" to "da-DK", "nb" to "nb-NO", "fi" to "fi-FI",
+        "hu" to "hu-HU", "ro" to "ro-RO", "hr" to "hr-HR", "bg" to "bg-BG", "sk" to "sk-SK", "sl" to "sl-SI",
+        "et" to "et-EE", "lv" to "lv-LV", "lt" to "lt-LT", "ru" to "ru-RU", "ar" to "ar-SA", "zh" to "zh-CN",
+        "ja" to "ja-JP", "ko" to "ko-KR", "hi" to "hi-IN",
     )
 
     private const val PREFS = "app_state"
@@ -73,7 +102,8 @@ object I18n {
 
     private fun resolve(c: String): String = when {
         c in SUPPORTED -> c
-        else -> Locale.getDefault().language.takeIf { it in SUPPORTED } ?: "de"
+        // Norwegisch: Geräte melden „nb“, ältere auch „no“ oder „nn“
+        else -> Locale.getDefault().language.let { if (it == "no" || it == "nn") "nb" else it }.takeIf { it in SUPPORTED } ?: "de"
     }
 
     private fun apply(context: Context, c: String) {
@@ -135,4 +165,7 @@ object I18n {
     /** Sprache für Spracherkennung und Vorlesen. */
     fun speechTag(): String = SPEECH_TAG[lang] ?: "de-DE"
     fun locale(): Locale = Locale.forLanguageTag(speechTag())
+
+    /** Sprachen, die von rechts nach links geschrieben werden (Oberfläche wird gespiegelt). */
+    val isRtl: Boolean get() = lang == "ar"
 }

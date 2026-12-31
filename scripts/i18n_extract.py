@@ -16,7 +16,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LANGS = ["en", "fr", "it", "es", "nl", "pl", "pt", "cs", "sv"]
+LANGS = ["en", "fr", "it", "es", "nl", "pl", "pt", "cs", "sv",
+         "tr", "uk", "el", "da", "nb", "fi", "hu", "ro", "hr", "bg", "sk", "sl", "et", "lv", "lt", "ru", "ar", "zh", "ja", "ko", "hi"]
 
 # Texte für die KI (Anweisungen/Prompts) werden nie angezeigt → nicht übersetzen
 PROMPT_HINTS = re.compile(

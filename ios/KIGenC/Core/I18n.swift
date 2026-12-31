@@ -8,13 +8,28 @@ enum I18n {
     static let languages: [(id: String, name: String)] = [
         ("system", "Gerätesprache"), ("de", "Deutsch"), ("en", "English"), ("fr", "Français"), ("it", "Italiano"),
         ("es", "Español"), ("nl", "Nederlands"), ("pl", "Polski"), ("pt", "Português"), ("cs", "Čeština"), ("sv", "Svenska"),
+        ("tr", "Türkçe"), ("uk", "Українська"), ("el", "Ελληνικά"), ("da", "Dansk"), ("nb", "Norsk"),
+        ("fi", "Suomi"), ("hu", "Magyar"), ("ro", "Română"), ("hr", "Hrvatski"), ("bg", "Български"),
+        ("sk", "Slovenčina"), ("sl", "Slovenščina"), ("et", "Eesti"), ("lv", "Latviešu"), ("lt", "Lietuvių"),
+        ("ru", "Русский"), ("ar", "العربية"), ("zh", "中文"), ("ja", "日本語"), ("ko", "한국어"),
+        ("hi", "हिन्दी"),
     ]
     private static let supported = Set(languages.map(\.id).filter { $0 != "system" })
     private static let nameDE = ["en": "Englisch", "fr": "Französisch", "it": "Italienisch", "es": "Spanisch",
                                  "nl": "Niederländisch", "pl": "Polnisch", "pt": "Portugiesisch", "cs": "Tschechisch",
-                                 "sv": "Schwedisch"]
+                                 "sv": "Schwedisch",
+                                 "tr": "Türkisch", "uk": "Ukrainisch", "el": "Griechisch", "da": "Dänisch", "nb": "Norwegisch",
+                                 "fi": "Finnisch", "hu": "Ungarisch", "ro": "Rumänisch", "hr": "Kroatisch", "bg": "Bulgarisch",
+                                 "sk": "Slowakisch", "sl": "Slowenisch", "et": "Estnisch", "lv": "Lettisch", "lt": "Litauisch",
+                                 "ru": "Russisch", "ar": "Arabisch", "zh": "Chinesisch", "ja": "Japanisch", "ko": "Koreanisch",
+                                 "hi": "Hindi"]
     private static let speech = ["de": "de-DE", "en": "en-GB", "fr": "fr-FR", "it": "it-IT", "es": "es-ES", "nl": "nl-NL",
-                                 "pl": "pl-PL", "pt": "pt-PT", "cs": "cs-CZ", "sv": "sv-SE"]
+                                 "pl": "pl-PL", "pt": "pt-PT", "cs": "cs-CZ", "sv": "sv-SE",
+                                 "tr": "tr-TR", "uk": "uk-UA", "el": "el-GR", "da": "da-DK", "nb": "nb-NO",
+                                 "fi": "fi-FI", "hu": "hu-HU", "ro": "ro-RO", "hr": "hr-HR", "bg": "bg-BG",
+                                 "sk": "sk-SK", "sl": "sl-SI", "et": "et-EE", "lv": "lv-LV", "lt": "lt-LT",
+                                 "ru": "ru-RU", "ar": "ar-SA", "zh": "zh-CN", "ja": "ja-JP", "ko": "ko-KR",
+                                 "hi": "hi-IN"]
 
     private struct Pattern { let prefix: String; let suffix: String; let regex: NSRegularExpression; let translation: String }
 
@@ -29,7 +44,8 @@ enum I18n {
 
     static func resolve(_ c: String) -> String {
         if supported.contains(c) { return c }
-        let device = Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "de"
+        var device = Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "de"
+        if device == "no" || device == "nn" { device = "nb" }  // Norwegisch
         return supported.contains(device) ? device : "de"
     }
 
@@ -97,6 +113,9 @@ enum I18n {
 
     /// Sprache für Diktat und Vorlesen.
     static var speechTag: String { speech[lang] ?? "de-DE" }
+
+    /// Sprachen, die von rechts nach links geschrieben werden (Oberfläche wird gespiegelt).
+    static var isRTL: Bool { lang == "ar" }
 }
 
 /// Übersetzt einen Oberflächen-Text (String) in die App-Sprache.
