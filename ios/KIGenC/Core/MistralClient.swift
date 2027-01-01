@@ -86,10 +86,11 @@ final class MistralClient {
         let msg: String
         switch status {
         case 401: msg = "API-Schlüssel ungültig oder abgelaufen (401). Bitte in den Optionen prüfen."
+        case 402: msg = "Für diesen Mistral-Schlüssel ist kein Guthaben vorhanden (402). Bitte auf console.mistral.ai Guthaben aufladen."
         case 403: msg = "Zugriff verweigert (403). \(detail)"
         case 404: msg = "Nicht gefunden (404). \(detail)"
         case 422: msg = "Ungültige Anfrage (422). \(detail)"
-        case 429: msg = "Mistral-Limit erreicht (429)\(detail.isEmpty ? "." : ": \(detail)") Im Gratis-Tarif sind nur wenige Anfragen pro Minute erlaubt – kurz warten."
+        case 429: msg = "Mistral-Limit erreicht (429)\(detail.isEmpty ? "." : ": \(detail)") Kurz warten und erneut senden."
         case 500...599: msg = "Mistral-Server nicht erreichbar (\(status)). Bitte später erneut versuchen."
         default: msg = "Fehler \(status). \(detail)"
         }

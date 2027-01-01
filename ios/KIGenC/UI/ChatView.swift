@@ -132,7 +132,7 @@ final class ChatModel: ObservableObject {
                 }
                 if conversation.messages[index].text.isEmpty { conversation.messages[index].text = "(keine Antwort)" }
                 if settings.autoSpeak { Speaker.shared.speak(conversation.messages[index].text) }
-                if settings.memoryEnabled && !text.isEmpty { learn(text, key: settings.key, auto: settings.memoryAuto) }
+                if settings.memoryEnabled && !text.isEmpty { learn(text, key: settings.key, auto: settings.memoryAuto && !settings.usesFree) }
             } catch {
                 ErrorLog.report(error, context: "Chat")
                 conversation.messages[index].text = "⚠️ " + friendly(error)

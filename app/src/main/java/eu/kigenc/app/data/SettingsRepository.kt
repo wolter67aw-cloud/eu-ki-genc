@@ -56,6 +56,8 @@ data class AppSettings(
     val textSize: Int = 0,
     /** true, wenn die KI-Anfragen gerade über KI-GenC Plus laufen ([apiKey] enthält dann das Ticket des Plus-Servers). */
     val plus: Boolean = false,
+    /** true, wenn die KI-Anfragen über die Gratis-Stufe laufen (weder Abo noch Schlüssel vorhanden). */
+    val free: Boolean = false,
 ) {
     /** Wirksames Design: bei „Automatisch“ das helle oder dunkle Design, je nach Einstellung des Geräts. */
     fun effectiveDesign(systemDark: Boolean): String =
@@ -63,7 +65,7 @@ data class AppSettings(
 
     val hasKey: Boolean get() = apiKey.isNotBlank()
     /** true, wenn der gemeinsame Schlüssel der Testversion genutzt wird. */
-    val usesTestKey: Boolean get() = ownApiKey.isBlank() && apiKey.isNotBlank() && !plus
+    val usesTestKey: Boolean get() = ownApiKey.isBlank() && apiKey.isNotBlank() && !plus && !free
     val usesTestBflKey: Boolean get() = ownBflKey.isBlank() && bflKey.isNotBlank()
 
     companion object {
@@ -116,12 +118,15 @@ class SettingsRepository(private val context: Context) {
         val own = p[Keys.API_KEY]?.let { Crypto.decrypt(it) }.orEmpty()
         val withoutPlus = own.ifBlank { shared.orEmpty() }
         // KI-GenC Plus hat Vorrang. Ist die Monatsgrenze erreicht, dient ein vorhandener Schlüssel als Reserve.
-        val plusCredential = plusState.credential()?.takeUnless { plusState.exhausted && withoutPlus.isNotBlank() }
+        val plusCredential = plusState.credential()?.takeUnless { plusState.free }?.takeUnless { plusState.exhausted && withoutPlus.isNotBlank() }
+        // Gratis-Stufe nur, wenn es weder Abo noch Schlüssel gibt
+        val freeCredential = if (plusCredential == null && withoutPlus.isBlank() && plusState.free) plusState.credential() else null
         val ownBfl = p[Keys.BFL_KEY]?.let { Crypto.decrypt(it) }.orEmpty()
         AppSettings(
-            apiKey = plusCredential ?: withoutPlus,
+            apiKey = plusCredential ?: freeCredential ?: withoutPlus,
             ownApiKey = own,
             plus = plusCredential != null,
+            free = freeCredential != null,
             chatModel = p[Keys.CHAT_MODEL] ?: AppSettings.DEFAULT_CHAT_MODEL,
             codeModel = p[Keys.CODE_MODEL] ?: AppSettings.DEFAULT_CODE_MODEL,
             autoSpeak = p[Keys.AUTO_SPEAK] ?: false,
@@ -146,7 +151,13 @@ class SettingsRepository(private val context: Context) {
         )
     }.flowOn(Dispatchers.IO)
 
-    suspend fun current(): AppSettings = settings.first()
+    suspend fun current(): AppSettings {
+        val s = settings.first()
+        if (s.hasKey) return s
+        // Ohne Abo und Schlüssel: Gratis-Stufe anmelden (falls sie schon gestartet ist)
+        eu.kigenc.app.plus.Plus.ensureFree()
+        return settings.first()
+    }
 
     suspend fun setApiKey(key: String) = context.dataStore.edit {
         val trimmed = key.trim()

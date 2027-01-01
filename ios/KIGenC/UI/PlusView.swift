@@ -31,7 +31,7 @@ struct PlusSection: View {
 
     var body: some View {
         Section {
-            if plus.active {
+            if plus.paid {
                 Text(L(plus.plan == "tester" ? "✓ Tester-Zugang aktiv – du brauchst keinen eigenen Mistral-Schlüssel."
                        : "✓ KI-GenC Plus ist aktiv – du brauchst keinen eigenen Mistral-Schlüssel."))
                     .font(.callout).foregroundStyle(Theme.cyan)

@@ -1,13 +1,13 @@
 // KI-GenC Plus – der eigentliche Server.
 //
-// 1. POST /v1/session              App weist sich aus (Abo-Kauf bei Google/Apple oder Tester-Code) → bekommt Sitzungs-Token
+// 1. POST /v1/session              App weist sich aus (Abo-Kauf bei Google/Apple, Tester-Code oder Gratis-Stufe) → bekommt Sitzungs-Token
 // 2. …  /v1/mistral/<Pfad>         KI-Anfragen: Sitzung prüfen, Monatsgrenze prüfen, mit DEINEM Mistral-Schlüssel weiterleiten
 // 3. GET  /v1/usage                Verbrauch des laufenden Monats (für die Anzeige in der App)
 // 4. GET  /healthz                 Lebenszeichen
 //
 // Der Mistral-Schlüssel verlässt den Server nie. Inhalte der Anfragen werden weder gespeichert noch protokolliert.
 import { signSession, verifySession, entitlementId, safeEqual } from './tokens.js';
-import { monthKey } from './store.js';
+import { monthKey, dayKey } from './store.js';
 import { costMicroUsd, extractUsage } from './pricing.js';
 import { modelAllowed } from './config.js';
 
@@ -21,11 +21,18 @@ const ROUTES = [
   { id: 'file', method: 'GET', re: /^\/files\/[A-Za-z0-9_-]+\/content$/ },
 ];
 
+/** Gemeinsamer Zähler aller Gratis-Nutzer (Kosten je Monat). */
+const FREE_TOTAL_ID = 'free:total';
+
 const MESSAGES = {
   no_session: 'Bitte KI-GenC Plus erneut bestätigen (Sitzung fehlt oder ist abgelaufen).',
   no_entitlement: 'Kein gültiges KI-GenC-Plus-Abo gefunden.',
   tester_invalid: 'Dieser Tester-Code ist nicht gültig oder abgelaufen.',
   budget: 'Dein KI-GenC-Plus-Kontingent für diesen Monat ist aufgebraucht. Am Monatsersten steht es wieder voll zur Verfügung.',
+  free_closed: 'Die Gratis-Stufe ist gerade nicht verfügbar.',
+  free_limit: 'Deine kostenlosen KI-Anfragen für heute sind aufgebraucht. Morgen geht es weiter – oder sofort mit KI-GenC Plus oder einem eigenen Mistral-Schlüssel.',
+  free_pool: 'Das kostenlose Kontingent aller Nutzer ist für diesen Monat aufgebraucht. Mit KI-GenC Plus oder einem eigenen Mistral-Schlüssel geht es sofort weiter.',
+  plus_only: 'Diese Funktion ist in der Gratis-Stufe nicht enthalten. Du kannst sie mit KI-GenC Plus oder einem eigenen Mistral-Schlüssel nutzen.',
   rate: 'Zu viele Anfragen in kurzer Zeit – bitte einen Moment warten.',
   too_large: 'Die Anfrage ist zu groß.',
   not_found: 'Diese Funktion gibt es auf dem Server nicht.',
@@ -98,6 +105,18 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
   const sessionLimiter = new RateLimiter(10, now);
   const budgetMicro = (plan) => Math.round((plan === 'tester' ? config.testerBudgetUsd : config.plusBudgetUsd) * 1e6);
 
+  const freeOpen = () => config.freeDailyRequests > 0 && dayKey(new Date(now())) >= config.freeFrom;
+  const freePoolEmpty = async () =>
+    (await store.getUsage(FREE_TOTAL_ID, monthKey(new Date(now())))).microUsd >= Math.round(config.freeTotalUsd * 1e6);
+  let purgedDay = '';
+  /** Löscht einmal am Tag die Zähler vergangener Tage. */
+  async function purgeOldFree() {
+    const today = dayKey(new Date(now()));
+    if (purgedDay === today) return;
+    purgedDay = today;
+    try { await store.purgeFree(today); } catch (e) { log('purge_error', { error: String(e?.message ?? e) }); }
+  }
+
   /** Prüft Abo oder Tester-Code und liefert { id, plan, platform, expiresAt } oder einen Fehlercode. */
   async function resolveEntitlement(platform, token) {
     const t = now();
@@ -107,6 +126,12 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
       const until = config.testerExpires ? Date.parse(`${config.testerExpires}T23:59:59Z`) : 0;
       if (!known || !(until > t)) return { error: 'tester_invalid' };
       return { id: entitlementId('t', code), plan: 'tester', platform, expiresAt: until };
+    }
+    if (platform === 'free') {
+      // Zufällige Kennung der App-Installation – kein Konto, keine Gerätenummer
+      if (!/^[A-Za-z0-9-]{32,64}$/.test(token)) return { error: 'bad_request' };
+      if (!freeOpen()) return { error: 'free_closed' };
+      return { id: entitlementId('f', token), plan: 'free', platform, expiresAt: t + config.sessionHours * 3600_000 };
     }
     const verifier = platform === 'android' ? google : platform === 'ios' ? apple : null;
     if (!verifier) return { error: 'bad_request' };
@@ -135,6 +160,12 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
   }
 
   async function usageInfo(id, plan) {
+    if (plan === 'free') {
+      const limit = config.freeDailyRequests;
+      const day = dayKey(new Date(now()));
+      const requests = await store.getFree(id, day);
+      return { usedPercent: limit ? Math.min(100, Math.round((requests / limit) * 100)) : 100, requests, limit, remaining: Math.max(0, limit - requests), day };
+    }
     const u = await store.getUsage(id, monthKey(new Date(now())));
     const budget = budgetMicro(plan);
     return { usedPercent: Math.min(100, Math.round((u.microUsd / budget) * 100)), requests: u.requests, month: monthKey(new Date(now())) };
@@ -177,13 +208,21 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
     if (!route) return fail(res, 404, 'not_found');
     if (!requestLimiter.allow(claims.sub)) return fail(res, 429, 'rate');
     const month = monthKey(new Date(now()));
-    const used = await store.getUsage(claims.sub, month);
-    if (used.microUsd >= budgetMicro(claims.plan)) return fail(res, 402, 'budget');
+    const free = claims.plan === 'free';
+    const day = dayKey(new Date(now()));
+    if (free) {
+      if (!freeOpen()) return fail(res, 403, 'free_closed');
+      if (route.id !== 'chat' && route.id !== 'models') return fail(res, 403, 'plus_only');
+      if (route.id === 'chat' && (await freePoolEmpty())) return fail(res, 402, 'free_pool');
+    } else {
+      const used = await store.getUsage(claims.sub, month);
+      if (used.microUsd >= budgetMicro(claims.plan)) return fail(res, 402, 'budget');
+    }
 
     let body = null;
     if (req.method !== 'GET') {
       try {
-        body = await readBody(req, config.maxBodyBytes);
+        body = await readBody(req, free ? config.freeMaxBodyBytes : config.maxBodyBytes);
       } catch (e) {
         return fail(res, e.code === 'too_large' ? 413 : 400, e.code === 'too_large' ? 'too_large' : 'bad_request');
       }
@@ -191,6 +230,8 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
     const contentType = String(req.headers['content-type'] ?? '');
     let model = '';
     let imageGeneration = false;
+    // Gratis-Stufe: nur JSON, sonst ließen sich Modell und Antwortlänge nicht festlegen
+    if (free && body && !contentType.includes('application/json')) return fail(res, 400, 'bad_request');
     if (body && contentType.includes('application/json')) {
       try {
         const parsed = JSON.parse(body.toString('utf8'));
@@ -199,12 +240,29 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
           if (!modelAllowed(config.allowedModels, parsed.model)) parsed.model = config.defaultModel;
           model = parsed.model;
         }
+        if (free) {
+          parsed.model = config.freeModel;
+          model = parsed.model;
+          parsed.max_tokens = Math.min(Number(parsed.max_tokens) > 0 ? Number(parsed.max_tokens) : config.freeMaxTokens, config.freeMaxTokens);
+          parsed.n = 1;
+        }
         imageGeneration = JSON.stringify(parsed.tools ?? '').includes('image_generation');
         body = Buffer.from(JSON.stringify(parsed));
       } catch {
         return fail(res, 400, 'bad_request');
       }
     }
+
+    const counted = free && route.id === 'chat';
+    if (counted) {
+      await purgeOldFree();
+      if (!(await store.takeFree(claims.sub, day, config.freeDailyRequests))) return fail(res, 402, 'free_limit');
+    }
+    /** Hat Mistral nicht geantwortet, zählt die Anfrage nicht. */
+    const giveBack = async () => {
+      if (!counted) return;
+      try { await store.returnFree(claims.sub, day); } catch (e) { log('usage_error', { error: String(e?.message ?? e) }); }
+    };
 
     const headers = { authorization: `Bearer ${config.mistralKey}`, 'user-agent': 'KI-GenC-Plus-Server' };
     if (contentType) headers['content-type'] = contentType;
@@ -218,9 +276,12 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
         method: req.method, headers, body: body ?? undefined, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10 * 60_000)]),
       });
     } catch (e) {
+      await giveBack();
       log('upstream_error', { route: route.id, error: String(e?.message ?? e) });
       return fail(res, 502, 'upstream');
     }
+
+    if (upstream.status >= 400) await giveBack();
 
     const outHeaders = { 'cache-control': 'no-store' };
     for (const name of ['content-type', 'content-disposition', 'retry-after']) {
@@ -252,7 +313,7 @@ export function createApp({ config, store, google, apple, fetchImpl = fetch, now
         model, usage: extractUsage(tail), requestBytes: body?.length ?? 0, responseBytes, imageGeneration,
       });
       try {
-        await store.addUsage(claims.sub, month, cost);
+        await store.addUsage(free ? FREE_TOTAL_ID : claims.sub, month, cost);
       } catch (e) {
         log('usage_error', { error: String(e?.message ?? e) });
       }

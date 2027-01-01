@@ -41,7 +41,7 @@ enum ImageProvider: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .auto: return "Erst Mistral – klappt das nicht, kostenlos über Pollinations."
-        case .mistral: return "FLUX über Mistral (EU). Im Gratis-Tarif oft nicht verfügbar."
+        case .mistral: return "FLUX über Mistral (EU). Nur mit KI-GenC Plus oder eigenem Schlüssel."
         case .pollinations: return "Ohne Schlüssel, etwa 1 Bild pro 15 Sekunden. Nur der Bildtext wird übertragen."
         case .bfl: return "Deutscher Anbieter (Freiburg), eigener Schlüssel, Abrechnung pro Bild."
         }
@@ -99,16 +99,21 @@ final class AppSettings: ObservableObject {
     var key: String {
         let withoutPlus = keyWithoutPlus
         // KI-GenC Plus hat Vorrang. Ist die Monatsgrenze erreicht, dient ein vorhandener Schlüssel als Reserve.
-        if let ticket = Plus.shared.credential, !(Plus.shared.exhausted && !withoutPlus.isEmpty) { return ticket }
+        if let ticket = Plus.shared.credential, !Plus.shared.isFree, !(Plus.shared.exhausted && !withoutPlus.isEmpty) { return ticket }
+        // Gratis-Stufe nur, wenn es weder Abo noch Schlüssel gibt
+        if withoutPlus.isEmpty, Plus.shared.isFree, let ticket = Plus.shared.credential { return ticket }
         return withoutPlus
     }
     /// Eigener Schlüssel, sonst der Test-Schlüssel der Testversion – ohne KI-GenC Plus.
+    var hasOwnOrTestKey: Bool { !keyWithoutPlus.isEmpty }
     private var keyWithoutPlus: String {
         let own = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         return own.isEmpty ? (Beta.sharedKey ?? "") : own
     }
     /// true, wenn die KI-Anfragen gerade über KI-GenC Plus laufen.
-    var usesPlus: Bool { key.hasPrefix(PlusConfig.credentialPrefix) }
+    var usesPlus: Bool { key.hasPrefix(PlusConfig.credentialPrefix) && !Plus.shared.isFree }
+    /// true, wenn die KI-Anfragen über die Gratis-Stufe laufen.
+    var usesFree: Bool { key.hasPrefix(PlusConfig.credentialPrefix) && Plus.shared.isFree }
     var usesTestKey: Bool { apiKey.trimmingCharacters(in: .whitespaces).isEmpty && Beta.sharedKey != nil && !usesPlus }
     /// Eigener Black-Forest-Labs-Schlüssel, sonst der Test-Schlüssel der Testversion.
     var effectiveBflKey: String {

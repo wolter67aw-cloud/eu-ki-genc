@@ -117,10 +117,16 @@ fun OnboardingDialog(onDone: () -> Unit) {
                         1 -> {
                             Text("1. Mistral-Schlüssel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                             Text(
-                                "KI-GenC nutzt Mistral AI (Server in der EU). Dafür brauchst du einen eigenen, kostenlosen Schlüssel:\n" +
-                                    "• console.mistral.ai öffnen und anmelden\n" +
-                                    "• unter „Subscriptions“ den Tarif „Experiment“ (kostenlos) aktivieren\n" +
-                                    "• unter „API Keys“ einen Schlüssel erstellen und hier einfügen"
+                                if (eu.kigenc.app.plus.Plus.freeOpen)
+                                    "Du kannst sofort loslegen: ${eu.kigenc.app.plus.PlusConfig.FREE_DAILY} KI-Anfragen am Tag sind kostenlos, ohne Anmeldung. " +
+                                        "Tippe einfach auf „Weiter“.\n\n" +
+                                        "Wer mehr braucht, kann hier einen eigenen Mistral-Schlüssel eintragen. Dafür ist ein Mistral-Konto mit Guthaben nötig."
+                                else
+                                    "KI-GenC nutzt Mistral AI (Server in der EU). Dafür brauchst du einen eigenen Schlüssel. " +
+                                        "Nötig ist ein Mistral-Konto mit Guthaben; die Nutzung rechnet Mistral direkt mit dir ab.\n" +
+                                        "• console.mistral.ai öffnen und anmelden\n" +
+                                        "• Guthaben aufladen\n" +
+                                        "• unter „API Keys“ einen Schlüssel erstellen und hier einfügen"
                             )
                             TextButton(onClick = { uri.openUri("https://console.mistral.ai/api-keys") }) { Text("console.mistral.ai öffnen") }
                             // Play-Version: Tester brauchen keinen eigenen Schlüssel – Zugangscode reicht
@@ -154,7 +160,7 @@ fun OnboardingDialog(onDone: () -> Unit) {
                         2 -> {
                             Text("2. KI-Modell", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
                             listOf(
-                                Triple("mistral-small-latest", "Mistral Small (empfohlen)", "Schnell und sparsam – ideal für den Gratis-Tarif, versteht auch Bilder."),
+                                Triple("mistral-small-latest", "Mistral Small (empfohlen)", "Schnell und sparsam, versteht auch Bilder."),
                                 Triple("mistral-medium-latest", "Mistral Medium", "Ausgewogen, etwas gründlicher."),
                                 Triple("mistral-large-latest", "Mistral Large", "Am stärksten, aber langsamer und schneller am Limit."),
                             ).forEach { (id, title, desc) -> Choice(model == id, title, desc) { model = id } }
@@ -164,7 +170,7 @@ fun OnboardingDialog(onDone: () -> Unit) {
                             listOf(
                                 Triple(AppSettings.IMAGE_AUTO, "Automatisch (empfohlen)", "Erst Mistral, sonst kostenlos über Pollinations."),
                                 Triple(AppSettings.IMAGE_POLLINATIONS, "Pollinations (kostenlos)", "Ohne Schlüssel, ca. 1 Bild pro 15 Sekunden."),
-                                Triple(AppSettings.IMAGE_MISTRAL, "Nur Mistral", "Im Gratis-Tarif oft nicht verfügbar."),
+                                Triple(AppSettings.IMAGE_MISTRAL, "Nur Mistral", "Nur mit KI-GenC Plus oder eigenem Schlüssel."),
                             ).forEach { (id, title, desc) -> Choice(provider == id, title, desc) { provider = id } }
                             Text(
                                 "Tipp: Für gesichtstreue Fotobearbeitung kannst du später unter Optionen → Bildgenerator einen " +

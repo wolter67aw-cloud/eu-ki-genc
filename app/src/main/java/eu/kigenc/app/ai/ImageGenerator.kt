@@ -157,7 +157,7 @@ object ImageGenerator {
     private fun explain(e: MistralException): MistralException = if (e.fromPlus) e else when (e.code) {
         402, 403 -> MistralException(
             e.code,
-            "Bildgenerierung ist für dein Mistral-Konto nicht freigeschaltet (${e.code}) – im Gratis-Tarif oft nicht enthalten. " +
+            "Bildgenerierung ist für dein Mistral-Konto nicht freigeschaltet (${e.code}). " +
                 "Tipp: unter „Optionen → Bildgenerator“ „Pollinations (kostenlos)“ wählen."
         )
         else -> e

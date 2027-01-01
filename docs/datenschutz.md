@@ -1,6 +1,6 @@
 # Datenschutzerklärung – KI-GenC
 
-Stand: Dezember 2026
+Stand: Januar 2027
 
 ## 1. Verantwortlicher
 
@@ -28,9 +28,8 @@ Daten verlassen das Gerät nur, wenn du eine Funktion aktiv nutzt:
 | **Openverse** (WordPress.org, USA; nur wenn du bei Werbevideo oder Diashow auf „Freie Musik“ tippst oder im Musik-Baukasten nach freien Loops suchst) und die Musik-Quellen (z. B. Jamendo, Wikimedia Commons, Freesound) | Suche nach frei lizenzierter Musik bzw. Loops, Hörprobe und Herunterladen des gewählten Stücks (der Musik-Baukasten selbst läuft ohne Internet im Gerät) | keine Inhalte von dir – nur der übliche Abruf (IP-Adresse, Suchbegriff bzw. gewählte Stimmung) |
 | **GitHub** (Microsoft) – nur in der GitHub-Version | Prüfung und Download von App-Updates | technische Verbindungsdaten (IP-Adresse) |
 
-Für die Nutzung von Mistral und Black Forest Labs verwendest du **deinen eigenen API-Schlüssel**; es gelten
-zusätzlich die Datenschutzbestimmungen dieser Anbieter. Hinweis: Im kostenlosen Tarif von Mistral können
-Anfragen zum Training der Modelle verwendet werden.
+Nutzt du für Mistral oder Black Forest Labs **deinen eigenen API-Schlüssel**, gelten zusätzlich die
+Datenschutzbestimmungen dieser Anbieter und die Einstellungen deines Kontos dort.
 
 Vor der ersten Nutzung weist dich die App in einem **Datenschutz-Hinweis** auf diese Übertragung hin und
 fragt nach deiner Zustimmung. Ohne Zustimmung werden keine Anfragen an KI-Dienste gesendet. Du kannst die
@@ -48,7 +47,13 @@ Texte, Bilder oder Sprachaufnahmen). Gespeichert werden: eine nicht zurückreche
 der Tarif, das Ablaufdatum und der Verbrauch des laufenden Monats (Kosten und Anzahl der Anfragen). Zur
 Prüfung des Abos sendet die App den Kaufbeleg (Google Play) bzw. die Nummer des Kaufs (App Store) an den
 Server; dieser fragt bei Google bzw. Apple nach, ob das Abo läuft. Kauf und Zahlung wickeln Google Play bzw.
-der App Store ab – Zahlungsdaten erhält KI-GenC nicht. Ohne Abo wird nichts an diesen Server gesendet.
+der App Store ab – Zahlungsdaten erhält KI-GenC nicht. 
+
+**Gratis-Stufe (ab 01.02.2027):** Ohne Abo und ohne eigenen Schlüssel laufen deine KI-Anfragen ebenfalls über den
+KI-GenC-Server zu Mistral AI; auch hier werden **keine Inhalte gespeichert**. Damit das Tageslimit gezählt werden kann,
+erzeugt die App eine zufällige Kennung dieser Installation. Sie ist nicht mit deinem Namen oder einer Gerätenummer
+verknüpft. Der Server speichert davon nur eine Prüfsumme mit der Anzahl der Anfragen des Tages und löscht sie, sobald
+an einem späteren Tag die erste Gratis-Anfrage eingeht. Mit eigenem Schlüssel und ohne Abo wird nichts an diesen Server gesendet.
 
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir angeforderten Funktion) sowie
 deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.

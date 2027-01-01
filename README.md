@@ -19,7 +19,7 @@ Die App aktualisiert sich selbst über GitHub Releases.
 
 1. APK aus dem neuesten [Release](../../releases/latest) herunterladen und installieren
    (beim ersten Mal „Installation aus unbekannten Quellen“ erlauben).
-2. Auf [console.mistral.ai](https://console.mistral.ai/api-keys) kostenlos registrieren und einen API-Schlüssel erstellen.
+2. Auf [console.mistral.ai](https://console.mistral.ai/api-keys) anmelden, Guthaben aufladen und einen API-Schlüssel erstellen (ab 01.02.2027 geht es auch ohne: Gratis-Stufe mit 10 KI-Anfragen am Tag).
 3. In der App unter **Einstellungen** den Schlüssel einfügen → **Speichern & testen**.
 
 ## So aktualisiert sich die App selbst

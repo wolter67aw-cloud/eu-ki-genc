@@ -38,6 +38,13 @@ function list(value, fallback) {
   return items.length ? items : fallback;
 }
 
+/** Wie number(), aber 0 ist erlaubt (= ausgeschaltet). */
+function numberOrZero(value, fallback) {
+  if (value === undefined || String(value).trim() === '') return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 function number(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -77,6 +84,15 @@ export function loadConfig(env = process.env) {
     // Grenzen
     plusBudgetUsd: number(env.PLUS_BUDGET_USD, 2.5),
     testerBudgetUsd: number(env.TESTER_BUDGET_USD, 1.0),
+    // Gratis-Stufe (ohne Abo): Anfragen je Gerät und Tag; 0 schaltet sie aus
+    freeDailyRequests: Math.floor(numberOrZero(env.FREE_DAILY_REQUESTS, 10)),
+    /** Erster Tag der Gratis-Stufe (JJJJ-MM-TT, deutsche Zeit) – vorher gilt noch der Test-Schlüssel in der App. */
+    freeFrom: env.FREE_FROM || '2027-02-01',
+    /** Obergrenze für ALLE Gratis-Nutzer zusammen je Monat – schützt vor Missbrauch und hohen Kosten. */
+    freeTotalUsd: numberOrZero(env.FREE_TOTAL_USD, 10),
+    freeModel: env.FREE_MODEL || 'mistral-small-latest',
+    freeMaxTokens: number(env.FREE_MAX_TOKENS, 2000),
+    freeMaxBodyBytes: number(env.FREE_MAX_BODY_MB, 6) * 1024 * 1024,
     requestsPerMinute: number(env.REQUESTS_PER_MINUTE, 30),
     maxBodyBytes: number(env.MAX_BODY_MB, 20) * 1024 * 1024,
     // Freigegebene Modelle; ein Eintrag mit * am Ende gilt für alle Namen mit diesem Anfang.

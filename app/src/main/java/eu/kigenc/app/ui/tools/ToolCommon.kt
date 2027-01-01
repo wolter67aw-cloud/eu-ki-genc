@@ -69,7 +69,7 @@ open class AiToolViewModel(protected val app: KiApp) : ViewModel() {
     protected suspend fun settingsOrNull(): AppSettings? {
         val s = app.settings.current()
         if (!s.hasKey) {
-            message.value = "Bitte zuerst deinen Mistral-API-Schlüssel unter „Einstellungen“ eintragen."
+            message.value = eu.kigenc.app.plus.Plus.noAccessText("Bitte zuerst deinen Mistral-API-Schlüssel unter „Einstellungen“ eintragen.")
             return null
         }
         return s

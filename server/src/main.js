@@ -34,7 +34,7 @@ const log = (event, data) => console.log(JSON.stringify({ t: new Date().toISOStr
 const server = createServer(createApp({ config, store, google, apple, log }));
 server.requestTimeout = 0; // lange, gestreamte Antworten zulassen
 server.listen(config.port, () => {
-  log('start', { port: config.port, google: google.configured, apple: apple.configured, testers: config.testerCodes.length, database: Boolean(config.databaseUrl) });
+  log('start', { port: config.port, google: google.configured, apple: apple.configured, testers: config.testerCodes.length, freeDaily: config.freeDailyRequests, freeFrom: config.freeFrom, database: Boolean(config.databaseUrl) });
 });
 
 for (const signal of ['SIGTERM', 'SIGINT']) {

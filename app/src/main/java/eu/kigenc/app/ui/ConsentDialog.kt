@@ -58,6 +58,8 @@ fun ConsentDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text(AiConsent.TEXT, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
+                Text("Ohne eigenen Schlüssel laufen Anfragen in der Gratis-Stufe und mit KI-GenC Plus über den KI-GenC-Server in Frankreich, der keine Inhalte speichert.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { uri.openUri(AiConsent.PRIVACY_URL) }) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))

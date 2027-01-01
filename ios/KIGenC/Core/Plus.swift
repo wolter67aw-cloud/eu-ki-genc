@@ -10,6 +10,11 @@ enum PlusConfig {
     /// Zum Testen: in den Optionen fünfmal auf „Version“ tippen. Vor der Einreichung im App Store auf true setzen
     /// (Apple erlaubt keine versteckten Funktionen).
     static let isPublic = false
+    /// Ab hier (1.2.2027, 0 Uhr deutsche Zeit) gibt es die Gratis-Stufe; vorher gilt der Test-Schlüssel. Siehe FREE_FROM im Server.
+    static let freeFrom = Date(timeIntervalSince1970: 1_801_436_400)
+    /// Anfragen je Tag in der Gratis-Stufe – nur für die Anzeige, es zählt der Server (FREE_DAILY_REQUESTS).
+    static let freeDaily = 10
+    static let planFree = "free"
     static let monthlyID = "kigenc_plus_monthly"
     static let yearlyID = "kigenc_plus_yearly"
     static let productIDs = [monthlyID, yearlyID]
@@ -17,7 +22,8 @@ enum PlusConfig {
     static let credentialPrefix = "kigenc-plus:"
     static let mistralPath = "/v1/mistral"
     /// Fehlerkennungen, die der Plus-Server selbst vergibt (siehe server/src/app.js).
-    static let serverCodes: Set<String> = ["no_session", "no_entitlement", "budget", "rate", "too_large", "not_found", "bad_request", "upstream", "store"]
+    static let serverCodes: Set<String> = ["no_session", "no_entitlement", "budget", "rate", "too_large", "not_found", "bad_request", "upstream", "store",
+                                           "free_closed", "free_limit", "free_pool", "plus_only"]
 
     static var enabled: Bool { !serverURL.isEmpty }
 }
@@ -31,7 +37,7 @@ final class Plus: ObservableObject {
 
     @Published private(set) var session: String
     @Published private(set) var sessionExpiresAt: Date
-    /// "plus" (Abo) oder "tester" (Tester-Code).
+    /// "plus" (Abo), "tester" (Tester-Code) oder "free" (Gratis-Stufe ohne Abo).
     @Published private(set) var plan: String
     @Published private(set) var entitlementExpiresAt: Date?
     @Published private(set) var usedPercent: Int
@@ -43,7 +49,7 @@ final class Plus: ObservableObject {
     @Published private(set) var previewUnlocked = UserDefaults.standard.bool(forKey: "plus_preview")
 
     /// Soll der Plus-Bereich in den Optionen erscheinen?
-    var visible: Bool { PlusConfig.enabled && (PlusConfig.isPublic || previewUnlocked || !session.isEmpty) }
+    var visible: Bool { PlusConfig.enabled && (PlusConfig.isPublic || previewUnlocked || (!session.isEmpty && !isFree)) }
 
     func unlockPreview() {
         guard PlusConfig.enabled else { return }
@@ -74,6 +80,21 @@ final class Plus: ObservableObject {
     }
 
     var active: Bool { !session.isEmpty && sessionExpiresAt > Date() }
+    var isFree: Bool { plan == PlusConfig.planFree }
+    /// Abo oder Tester-Zugang – nicht die Gratis-Stufe.
+    var paid: Bool { active && !isFree }
+    /// Ist die Gratis-Stufe schon gestartet? (Testgeräte mit Plus-Vorschau dürfen früher – der Server entscheidet.)
+    var freeOpen: Bool { PlusConfig.enabled && (Date() >= PlusConfig.freeFrom || previewUnlocked) }
+
+    /// Zufällige Kennung dieser Installation für das Tageslimit – kein Konto, keine Gerätenummer.
+    private var installID: String {
+        let saved = Keychain.get("plus_install_id")
+        if !saved.isEmpty { return saved }
+        let fresh = UUID().uuidString.lowercased()
+        Keychain.set(fresh, for: "plus_install_id")
+        return fresh
+    }
+
     var exhausted: Bool { !exhaustedMonth.isEmpty && exhaustedMonth == Self.month }
     /// Wert für den Mistral-Client: Ticket mit Kennzeichen, oder nil ohne gültiges Abo.
     var credential: String? { active ? PlusConfig.credentialPrefix + session : nil }
@@ -88,7 +109,7 @@ final class Plus: ObservableObject {
         self.plan = plan
         entitlementExpiresAt = entitlement
         usedPercent = used
-        exhaustedMonth = used >= 100 ? Self.month : ""
+        exhaustedMonth = used >= 100 && plan != PlusConfig.planFree ? Self.month : ""
         Keychain.set(session, for: "plus_session")
         d.set(expires.timeIntervalSince1970, forKey: "plus_session_exp")
         d.set(plan, forKey: "plus_plan")
@@ -197,7 +218,7 @@ final class Plus: ObservableObject {
     @discardableResult
     func refresh(force: Bool = false) async -> String? {
         guard PlusConfig.enabled, !refreshing else { return nil }
-        if !force, !session.isEmpty, sessionExpiresAt.timeIntervalSinceNow > 30 * 60 { return nil }
+        if !force, !isFree, !session.isEmpty, sessionExpiresAt.timeIntervalSinceNow > 30 * 60 { return nil }
         refreshing = true
         defer { refreshing = false }
         if let id = await currentTransactionID() {
@@ -207,6 +228,11 @@ final class Plus: ObservableObject {
         if !code.isEmpty { return await login(platform: "tester", token: code) }
         // Kein Kauf gefunden: ein abgelaufenes Ticket wegräumen, ein noch gültiges behalten
         if !session.isEmpty, !active { clear() }
+        // Gratis-Stufe: nur ohne eigenen Schlüssel und ohne Test-Schlüssel, erst nach Zustimmung zum Datenschutz-Hinweis
+        let settings = AppSettings.shared
+        if freeOpen, settings.aiConsent, !settings.hasOwnOrTestKey, !isFree || sessionExpiresAt.timeIntervalSinceNow < 30 * 60 {
+            return await login(platform: PlusConfig.planFree, token: installID)
+        }
         return nil
     }
 
@@ -261,7 +287,7 @@ final class Plus: ObservableObject {
     func restore() async -> String? {
         _ = try? await AppStore.sync()
         if let error = await refresh(force: true) { return error }
-        return active ? nil : "Kein laufendes Abo gefunden."
+        return paid ? nil : "Kein laufendes Abo gefunden."
     }
 
     /// Tester-Code einlösen. Rückgabe: nil bei Erfolg, sonst eine Meldung.
@@ -284,7 +310,7 @@ final class Plus: ObservableObject {
     /// Verbrauch des Monats für die Anzeige laden.
     @MainActor
     func loadUsage() async {
-        guard PlusConfig.enabled, active else { return }
+        guard PlusConfig.enabled, paid else { return }
         guard let r = try? await call("GET", "/v1/usage", bearer: session), r.status == 200,
               let used = ((r.body["usage"] as? [String: Any])?["usedPercent"] as? NSNumber)?.intValue else { return }
         usedPercent = used

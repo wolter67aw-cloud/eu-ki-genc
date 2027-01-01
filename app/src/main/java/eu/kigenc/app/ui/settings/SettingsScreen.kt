@@ -291,6 +291,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                 settings.plus -> "KI-GenC Plus"
                                 settings.ownApiKey.isNotBlank() -> "Eigener Schlüssel"
                                 settings.usesTestKey -> "Test-Schlüssel"
+                                settings.free || eu.kigenc.app.plus.Plus.freeOpen -> "Gratis-Stufe"
                                 else -> "Fehlt"
                             },
                         ) { page = "key" }
@@ -398,8 +399,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                     )
                                 }
                                 Text(
-                                    "Noch keinen Schlüssel? Auf console.mistral.ai kostenlos registrieren, " +
-                                        "unter „API Keys“ einen Schlüssel erstellen und hier einfügen.",
+                                    "Ein eigener Schlüssel ist freiwillig. Er braucht ein Mistral-Konto mit Guthaben; die Nutzung rechnet Mistral direkt mit dir ab. " +
+                                        "Erstellen kannst du ihn auf console.mistral.ai unter „API Keys“.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -906,8 +907,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 }
 
 private val IMAGE_PROVIDERS = listOf(
-    Triple(AppSettings.IMAGE_AUTO, "Automatisch (empfohlen)", "Erst Mistral – klappt das nicht (z. B. im Gratis-Tarif), kostenlos über Pollinations."),
-    Triple(AppSettings.IMAGE_MISTRAL, "Mistral AI", "FLUX über Mistral (EU). Im Gratis-Tarif oft nicht verfügbar."),
+    Triple(AppSettings.IMAGE_AUTO, "Automatisch (empfohlen)", "Erst Mistral – klappt das nicht, kostenlos über Pollinations."),
+    Triple(AppSettings.IMAGE_MISTRAL, "Mistral AI", "FLUX über Mistral (EU). Nur mit KI-GenC Plus oder eigenem Schlüssel."),
     Triple(AppSettings.IMAGE_POLLINATIONS, "Pollinations (kostenlos)", "Ohne Schlüssel, etwa 1 Bild pro 15 Sekunden. Nur der Bildtext wird übertragen."),
     Triple(AppSettings.IMAGE_BFL, "Black Forest Labs (FLUX)", "Deutscher Anbieter aus Freiburg, eigener Schlüssel, Abrechnung pro Bild."),
 )

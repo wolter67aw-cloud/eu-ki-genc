@@ -43,6 +43,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !settings.aiConsent }, set: { _ in })) {
             ConsentView {
                 settings.aiConsent = true
+                Task { await Plus.shared.refresh() }
                 if !settings.onboardingDone {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { showOnboarding = true }
                 }
@@ -50,7 +51,7 @@ struct RootView: View {
             .interactiveDismissDisabled()
         }
         .sheet(isPresented: $showOnboarding) {
-            OnboardingView { settings.onboardingDone = true; showOnboarding = false; if !settings.hasKey { tab = 4 } }
+            OnboardingView { settings.onboardingDone = true; showOnboarding = false; if !settings.hasKey && !Plus.shared.freeOpen { tab = 4 } }
                 .interactiveDismissDisabled()
         }
         .sheet(isPresented: Binding(get: { !whatsNew.isEmpty && !showOnboarding && settings.aiConsent },
@@ -95,6 +96,7 @@ struct ConsentView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
                 Text(L("KI-GenC arbeitet mit künstlicher Intelligenz externer Anbieter. Wenn du eine KI-Funktion nutzt, werden deine Eingaben – Texte, angehängte Fotos, Videos, Dateien und Sprachaufnahmen – an Mistral AI (Paris, Rechenzentren in der EU) gesendet und dort verarbeitet. Für Bilder kann je nach Einstellung Pollinations.ai oder Black Forest Labs genutzt werden. Im kostenlosen Mistral-Tarif können Anfragen zum Training der KI-Modelle verwendet werden."))
+                Text(L("Ohne eigenen Schlüssel laufen Anfragen in der Gratis-Stufe und mit KI-GenC Plus über den KI-GenC-Server in Frankreich, der keine Inhalte speichert."))
                 Text(L("Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Es gibt keine Werbung und kein Tracking."))
                 Text(L("Bitte gib keine sensiblen Daten wie Passwörter oder Gesundheitsdaten ein. Deine Zustimmung kannst du jederzeit unter Optionen widerrufen."))
                     .foregroundStyle(Theme.secondaryText)
@@ -150,7 +152,9 @@ struct OnboardingView: View {
                     }
                     .card()
                 }
-                Text(L(Beta.sharedKey != nil ? "In der Testversion ist bereits ein Mistral-Schlüssel hinterlegt – du kannst sofort loslegen." : "Zum Start brauchst du einen kostenlosen API-Schlüssel von console.mistral.ai. Er wird unter „Optionen“ eingetragen. Hast du einen Tester-Zugangscode, kannst du ihn dort ebenfalls eintragen – dann ist kein eigener Schlüssel nötig."))
+                Text(L(Beta.sharedKey != nil ? "In der Testversion ist bereits ein Mistral-Schlüssel hinterlegt – du kannst sofort loslegen."
+                       : Plus.shared.freeOpen ? "Du kannst sofort loslegen: 10 KI-Anfragen am Tag sind kostenlos, ohne Anmeldung."
+                       : "Zum Start brauchst du einen API-Schlüssel von console.mistral.ai (Konto mit Guthaben). Er wird unter „Optionen“ eingetragen. Hast du einen Tester-Zugangscode, kannst du ihn dort ebenfalls eintragen – dann ist kein eigener Schlüssel nötig."))
                     .font(.footnote).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
                 GradientButton(title: "Los geht's", icon: "arrow.right", action: done)
             }

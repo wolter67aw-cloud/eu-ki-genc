@@ -334,3 +334,91 @@ test('Modell-Freigabe: alle Modellfamilien der App, fremde Namen nicht', async (
   assert.ok(modelAllowed(strict, 'mistral-small-latest'));
   assert.equal(modelAllowed(strict, 'mistral-small-2506'), false);
 });
+
+// ---------- Gratis-Stufe ----------
+
+const FREE_ID = '0123456789abcdef0123456789abcdef';
+const IN_FEBRUARY = Date.parse('2027-02-10T12:00:00Z');
+
+async function freeApp({ env, at = IN_FEBRUARY } = {}) {
+  const clock = { t: at };
+  const app = await startApp({ env, clock: () => clock.t });
+  const login = async (id = FREE_ID) => (await app.session('free', id)).body.session;
+  const chat = (session, body = { model: 'mistral-medium-latest', stream: true, messages: [] }, path = '/chat/completions') =>
+    fetch(`${app.base}/v1/mistral${path}`, { method: 'POST', headers: { authorization: `Bearer ${session}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return { ...app, clock, login, chat };
+}
+
+test('Gratis: vor dem Starttag und bei 0 Anfragen geschlossen, falsche Kennung abgelehnt', async () => {
+  const early = await freeApp({ at: Date.parse('2027-01-31T22:59:00Z') });
+  assert.equal((await early.session('free', FREE_ID)).body.code, 'free_closed');
+  early.clock.t = Date.parse('2027-01-31T23:00:00Z'); // Mitternacht in Deutschland
+  assert.equal((await early.session('free', FREE_ID)).status, 200);
+  assert.equal((await early.session('free', 'kurz')).status, 400);
+  early.close();
+  const off = await freeApp({ env: { FREE_DAILY_REQUESTS: '0' } });
+  assert.equal((await off.session('free', FREE_ID)).body.code, 'free_closed');
+  off.close();
+});
+
+test('Gratis: 10 Anfragen am Tag, immer Mistral Small mit begrenzter Länge, am nächsten Tag wieder frei', async () => {
+  const app = await freeApp();
+  let s = await app.login();
+  for (let i = 0; i < 10; i++) {
+    const r = await app.chat(s, { model: 'mistral-large-latest', stream: true, max_tokens: 50000, n: 5, messages: [] });
+    assert.equal(r.status, 200);
+    await r.text();
+  }
+  const sent = JSON.parse(seen.at(-1).body);
+  assert.equal(sent.model, 'mistral-small-latest');
+  assert.equal(sent.max_tokens, 2000);
+  assert.equal(sent.n, 1);
+  const eleventh = await app.chat(s);
+  assert.equal(eleventh.status, 402);
+  assert.equal((await eleventh.json()).code, 'free_limit');
+  const usage = await (await fetch(`${app.base}/v1/usage`, { headers: { authorization: `Bearer ${s}` } })).json();
+  assert.equal(usage.plan, 'free');
+  assert.equal(usage.usage.remaining, 0);
+  // Ein anderes Gerät ist nicht betroffen
+  assert.equal((await app.chat(await app.login('f'.repeat(32)))).status, 200);
+  app.clock.t += 24 * 3600_000;
+  s = await app.login();
+  assert.equal((await app.chat(s)).status, 200);
+  app.close();
+});
+
+test('Gratis: gleichzeitige Anfragen überschreiten das Limit nicht', async () => {
+  const app = await freeApp({ env: { FREE_DAILY_REQUESTS: '3' } });
+  const s = await app.login();
+  const codes = (await Promise.all(Array.from({ length: 8 }, () => app.chat(s)))).map((r) => r.status);
+  assert.equal(codes.filter((c) => c === 200).length, 3);
+  app.close();
+});
+
+test('Gratis: Fehler bei Mistral zählen nicht, teure Funktionen sind gesperrt', async () => {
+  const app = await freeApp({ env: { FREE_DAILY_REQUESTS: '1' } });
+  const s = await app.login();
+  assert.equal((await app.chat(s, { model: 'x', messages: ['kaputt'] })).status, 401);
+  const search = await app.chat(s, { model: 'x' }, '/conversations');
+  assert.equal(search.status, 403);
+  assert.equal((await search.json()).code, 'plus_only');
+  const audio = await fetch(`${app.base}/v1/mistral/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${s}` }, body: 'x' });
+  assert.equal(audio.status, 403);
+  const text = await fetch(`${app.base}/v1/mistral/chat/completions`, { method: 'POST', headers: { authorization: `Bearer ${s}`, 'content-type': 'text/plain' }, body: '{"model":"mistral-large-latest"}' });
+  assert.equal(text.status, 400);
+  assert.equal((await app.chat(s)).status, 200);
+  app.close();
+});
+
+test('Gratis: Gesamtgrenze stoppt alle Gratis-Nutzer, aber nicht die Abos', async () => {
+  const app = await freeApp({ env: { FREE_TOTAL_USD: '0.2' } });
+  const s = await app.login();
+  await (await app.chat(s, { model: 'x', messages: [] })).text(); // kostet laut Nachbau 0,30 $
+  await new Promise((r) => setTimeout(r, 50));
+  const r = await app.chat(await app.login('e'.repeat(32)));
+  assert.equal(r.status, 402);
+  assert.equal((await r.json()).code, 'free_pool');
+  const tester = (await app.session('tester', 'KIG-AAAA-1111')).body.session;
+  assert.equal((await app.chat(tester)).status, 200);
+  app.close();
+});

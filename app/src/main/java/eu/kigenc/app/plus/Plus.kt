@@ -33,6 +33,11 @@ object PlusConfig {
      * Zum Testen: in den Optionen fünfmal auf „Installierte Version“ tippen. Auf true setzen, sobald die Abos kaufbar sind.
      */
     const val PUBLIC = false
+    /** Ab hier (1.2.2027, 0 Uhr deutsche Zeit) gibt es die Gratis-Stufe; vorher gilt der Test-Schlüssel. Siehe FREE_FROM im Server. */
+    const val FREE_FROM_MS = 1_801_436_400_000L
+    /** Anfragen je Tag in der Gratis-Stufe – nur für die Anzeige, es zählt der Server (FREE_DAILY_REQUESTS). */
+    const val FREE_DAILY = 10
+    const val PLAN_FREE = "free"
     const val PRODUCT_MONTHLY = "kigenc_plus_monthly"
     const val PRODUCT_YEARLY = "kigenc_plus_yearly"
 
@@ -47,7 +52,7 @@ object PlusConfig {
 data class PlusState(
     val session: String = "",
     val sessionExpiresAt: Long = 0L,
-    /** "plus" (Abo) oder "tester" (Tester-Code). */
+    /** "plus" (Abo), "tester" (Tester-Code) oder "free" (Gratis-Stufe ohne Abo). */
     val plan: String = "",
     val entitlementExpiresAt: Long = 0L,
     val usedPercent: Int = 0,
@@ -55,6 +60,9 @@ data class PlusState(
     val exhaustedMonth: String = "",
 ) {
     fun active(now: Long = System.currentTimeMillis()): Boolean = session.isNotBlank() && sessionExpiresAt > now
+    val free: Boolean get() = plan == PlusConfig.PLAN_FREE
+    /** Abo oder Tester-Zugang – nicht die Gratis-Stufe. */
+    fun paid(now: Long = System.currentTimeMillis()): Boolean = active(now) && !free
     val exhausted: Boolean get() = exhaustedMonth.isNotBlank() && exhaustedMonth == Plus.month()
     /** Wert für den Mistral-Client: Ticket mit Kennzeichen, oder null ohne gültiges Abo. */
     fun credential(now: Long = System.currentTimeMillis()): String? =
@@ -81,7 +89,7 @@ object Plus {
 
     /** Soll der Plus-Bereich in den Optionen erscheinen? */
     fun visible(previewUnlocked: Boolean, state: PlusState): Boolean =
-        enabled && (PlusConfig.PUBLIC || previewUnlocked || state.session.isNotBlank())
+        enabled && (PlusConfig.PUBLIC || previewUnlocked || (state.session.isNotBlank() && !state.free))
 
     fun unlockPreview() {
         if (!enabled) return
@@ -171,7 +179,7 @@ object Plus {
                             plan = r.body.optString("plan"),
                             entitlementExpiresAt = r.body.optLong("entitlementExpiresAt"),
                             usedPercent = used,
-                            exhaustedMonth = if (used >= 100) month() else "",
+                            exhaustedMonth = if (used >= 100 && r.body.optString("plan") != PlusConfig.PLAN_FREE) month() else "",
                         )
                     )
                     null
@@ -196,7 +204,7 @@ object Plus {
         return lock.withLock {
             val now = System.currentTimeMillis()
             val s = state.value
-            if (!force && s.session.isNotBlank() && s.sessionExpiresAt - now > 30 * 60_000L) return@withLock null
+            if (!force && !s.free && s.session.isNotBlank() && s.sessionExpiresAt - now > 30 * 60_000L) return@withLock null
             val purchase = runCatching { store.currentToken() }.getOrNull()
             val tester = testerCode()
             when {
@@ -211,6 +219,39 @@ object Plus {
         }
     }
 
+    /** Ist die Gratis-Stufe schon gestartet? (Testgeräte mit Plus-Vorschau dürfen früher – der Server entscheidet.) */
+    val freeOpen: Boolean
+        get() = enabled && (System.currentTimeMillis() >= PlusConfig.FREE_FROM_MS || preview.value)
+
+    @Volatile private var freeError: String? = null
+    @Volatile private var freeTriedAt = 0L
+
+    /** Zufällige Kennung dieser Installation für das Tageslimit – kein Konto, keine Gerätenummer. */
+    private fun installId(): String? {
+        val p = prefs() ?: return null
+        return p.getString("install_id", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("install_id", it).apply() }
+    }
+
+    /**
+     * Holt ein Ticket für die Gratis-Stufe. Wird nur aufgerufen, wenn es weder Abo noch Schlüssel gibt
+     * (siehe SettingsRepository.current) und der Datenschutz-Hinweis bestätigt ist.
+     */
+    suspend fun ensureFree() {
+        val ctx = appContext ?: return
+        if (!freeOpen || !eu.kigenc.app.ui.AiConsent.given(ctx)) return
+        lock.withLock {
+            val now = System.currentTimeMillis()
+            // Gültiges Ticket vorhanden oder gerade erst gescheitert → nicht erneut fragen
+            if (state.value.active(now) || now - freeTriedAt < 10_000L) return@withLock
+            freeTriedAt = now
+            freeError = installId()?.let { login(PlusConfig.PLAN_FREE, it) }
+            if (freeError == null) freeTriedAt = 0L
+        }
+    }
+
+    /** Meldung, wenn eine KI-Funktion ohne Zugang aufgerufen wird ([withoutFree] = bisheriger Hinweis auf den Schlüssel). */
+    fun noAccessText(withoutFree: String): String = if (freeOpen) freeError ?: withoutFree else withoutFree
+
     fun refreshInBackground() {
         if (!enabled) return
         scope.launch { runCatching { refresh() } }
@@ -221,7 +262,7 @@ object Plus {
     /** Startet den Kauf. Rückgabe: null bei Erfolg oder Abbruch, sonst eine Meldung. */
     suspend fun buy(activity: Activity, productId: String): String? = when (val r = store.buy(activity, productId)) {
         BuyResult.Purchased -> refresh(force = true)
-            ?: if (state.value.active()) null else "Der Kauf wurde noch nicht bestätigt. Bitte gleich „Käufe wiederherstellen“ antippen."
+            ?: if (state.value.paid()) null else "Der Kauf wurde noch nicht bestätigt. Bitte gleich „Käufe wiederherstellen“ antippen."
         BuyResult.Cancelled -> null
         BuyResult.Pending -> "Die Zahlung ist noch offen. Sobald sie abgeschlossen ist, schaltet sich KI-GenC Plus von selbst frei."
         is BuyResult.Failed -> r.message
@@ -230,7 +271,7 @@ object Plus {
     /** „Käufe wiederherstellen“: sucht ein laufendes Abo im Store. Rückgabe: null bei Erfolg, sonst eine Meldung. */
     suspend fun restore(): String? {
         val error = refresh(force = true)
-        return error ?: if (state.value.active()) null else "Kein laufendes Abo gefunden."
+        return error ?: if (state.value.paid()) null else "Kein laufendes Abo gefunden."
     }
 
     /** Tester-Code einlösen. Rückgabe: null bei Erfolg, sonst eine Meldung. */
@@ -251,7 +292,7 @@ object Plus {
     /** Verbrauch des Monats für die Anzeige laden. */
     suspend fun loadUsage() {
         val s = state.value
-        if (!enabled || !s.active()) return
+        if (!enabled || !s.paid()) return
         withContext(Dispatchers.IO) {
             runCatching {
                 val r = call("GET", "/v1/usage", null, s.session)

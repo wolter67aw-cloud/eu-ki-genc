@@ -235,7 +235,7 @@ class ChatViewModel(private val app: KiApp, val mode: ChatMode) : ViewModel() {
             val settings = app.settings.current()
             if (!settings.hasKey) {
                 _state.update {
-                    it.copy(error = "Bitte zuerst deinen Mistral-API-Schlüssel unter „Einstellungen“ eintragen.")
+                    it.copy(error = eu.kigenc.app.plus.Plus.noAccessText("Bitte zuerst deinen Mistral-API-Schlüssel unter „Einstellungen“ eintragen."))
                 }
                 return@launch
             }
@@ -377,7 +377,8 @@ class ChatViewModel(private val app: KiApp, val mode: ChatMode) : ViewModel() {
                     if (failed == null && settings.autoSpeak && mode == ChatMode.CHAT) {
                         app.tts.speak(assistant.id, finalText)
                     }
-                    if (failed == null && settings.memoryEnabled && mode == ChatMode.CHAT) learn(settings.apiKey, userMessage.text, settings.memoryAuto)
+                    // Gratis-Stufe: kein automatisches Lernen, das würde eine weitere Anfrage verbrauchen
+                    if (failed == null && settings.memoryEnabled && mode == ChatMode.CHAT) learn(settings.apiKey, userMessage.text, settings.memoryAuto && !settings.free)
                 }
             }
         }

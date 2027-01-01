@@ -42,7 +42,10 @@ DESIGN UND BEDIENUNG
 • App in 10 Sprachen, einstellbare Schriftgröße, für Vorlesefunktion (TalkBack) beschriftet
 
 DATENSCHUTZ
-Keine Werbung, kein Tracking, kein Benutzerkonto. Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Deine Anfragen gehen an Mistral AI (Rechenzentren in der EU). Du nutzt deinen eigenen Mistral-Schlüssel – der Tarif „Experiment“ ist kostenlos und in wenigen Minuten eingerichtet.
+Keine Werbung, kein Tracking, kein Benutzerkonto. Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Deine Anfragen gehen an Mistral AI (Rechenzentren in der EU). In der Gratis-Stufe und mit KI-GenC Plus laufen sie über den KI-GenC-Server in Frankreich, der keine Inhalte speichert.
+
+KOSTEN
+Kostenlos nutzbar mit Tageslimit: 10 KI-Anfragen am Tag ohne Anmeldung. Websuche, Transkription und weitere Funktionen gibt es mit dem Abo KI-GenC Plus (6,99 € im Monat oder 59,99 € im Jahr) oder mit einem eigenen Mistral-Schlüssel (kostenpflichtig bei Mistral).
 
 HINWEIS ZU SPORT UND GESUNDHEIT
 KI-GenC ist kein Medizinprodukt und dient nicht dazu, Krankheiten zu diagnostizieren, zu behandeln, zu heilen oder ihnen vorzubeugen. Trainingsvorschläge der KI ersetzen keinen ärztlichen Rat. Wende dich bei gesundheitlichen Fragen, Beschwerden oder Vorerkrankungen an eine Ärztin, einen Arzt oder eine andere medizinische Fachperson.
@@ -55,6 +58,8 @@ KI-GenC ist ein unabhängiges Angebot und steht in keiner Verbindung zu Mistral 
 **Kategorie:** Produktivität
 **Zielgruppe:** 18 Jahre und älter
 **Datenschutzerklärung (URL):** https://github.com/wolter67aw-cloud/eu-ki-genc/blob/main/docs/datenschutz.md
+
+**Wichtig:** Der Abschnitt KOSTEN gilt erst ab 01.02.2027 und nur, wenn Gratis-Stufe und Abo laufen. Bis 31.01.2027 stattdessen: „Kostenlos testen bis 31.01.2027“.
 
 ## Grafiken
 - App-Symbol 512 × 512: `docs/play-store-icon-512.png`

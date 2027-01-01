@@ -51,7 +51,7 @@ private fun Context.findActivity(): Activity? {
 fun plusSummary(): String {
     val state by Plus.state.collectAsState()
     return when {
-        !state.active() -> "Alle KI-Funktionen ohne eigenen Mistral-Schlüssel"
+        !state.paid() -> "Alle KI-Funktionen ohne eigenen Mistral-Schlüssel"
         state.plan == "tester" -> "Tester-Zugang aktiv"
         else -> "Aktiv – ${state.usedPercent} % des Monats verbraucht"
     }
@@ -89,7 +89,7 @@ fun PlusDialog(hasOwnKey: Boolean, onDismiss: () -> Unit) {
         title = { Text("KI-GenC Plus") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (state.active()) {
+                if (state.paid()) {
                     Text(
                         if (state.plan == "tester") "✓ Tester-Zugang aktiv – du brauchst keinen eigenen Mistral-Schlüssel."
                         else "✓ KI-GenC Plus ist aktiv – du brauchst keinen eigenen Mistral-Schlüssel.",

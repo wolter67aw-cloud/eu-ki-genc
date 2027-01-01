@@ -5,14 +5,16 @@
 ## Häufige Fragen
 
 **Was brauche ich, um KI-GenC zu nutzen?**
-Einen eigenen, kostenlosen API-Schlüssel von Mistral AI. So geht's:
-1. [console.mistral.ai](https://console.mistral.ai) öffnen und anmelden
-2. unter „Subscriptions“ den kostenlosen Tarif „Experiment“ aktivieren
-3. unter „API Keys“ einen Schlüssel erstellen und in der App unter **Optionen → Mistral AI** einfügen
+Bis 31.01.2027 nichts weiter: In der Testphase ist ein Schlüssel hinterlegt. Ab 01.02.2027 gibt es drei Wege:
+1. **Gratis-Stufe:** 10 KI-Anfragen am Tag, ohne Anmeldung. Websuche und Transkription sind nicht enthalten.
+2. **KI-GenC Plus:** Abo mit Monatskontingent (sobald es im Store verfügbar ist).
+3. **Eigener Mistral-Schlüssel:** auf [console.mistral.ai](https://console.mistral.ai) anmelden, Guthaben aufladen, unter
+   „API Keys“ einen Schlüssel erstellen und in der App unter **Optionen → Mistral-Schlüssel** einfügen.
 
 **Kostet die App etwas?**
-Die App selbst ist kostenlos und ohne Werbung. Mit dem Gratis-Tarif von Mistral gibt es ein Nutzungslimit;
-höhere Limits bietet Mistral kostenpflichtig an.
+Der Download ist kostenlos und die App zeigt keine Werbung. Die Gratis-Stufe kostet nichts. KI-GenC Plus ist ein
+kostenpflichtiges Abo. Bei einem eigenen Schlüssel rechnet Mistral die Nutzung direkt mit dir ab; einen kostenlosen
+API-Zugang bietet Mistral nicht mehr an.
 
 **Wo werden meine Daten gespeichert?**
 Unterhaltungen, Bilder und Einstellungen bleiben auf deinem Gerät. Deine Eingaben gehen nur zur Verarbeitung

@@ -11,13 +11,14 @@ Kaufbelegs, das Ablaufdatum und der Verbrauch des Monats (Kosten in Millionstel 
 
 | Aufruf | Zweck |
 |---|---|
-| `POST /v1/session` mit `{"platform":"android"\|"ios"\|"tester","token":"…"}` | Abo bzw. Tester-Code prüfen → Sitzungs-Token (gilt höchstens 12 Stunden und nie länger als das Abo) |
+| `POST /v1/session` mit `{"platform":"android"\|"ios"\|"tester"\|"free","token":"…"}` | Abo bzw. Tester-Code prüfen → Sitzungs-Token (gilt höchstens 12 Stunden und nie länger als das Abo) |
 | `… /v1/mistral/<Pfad>` mit `Authorization: Bearer <Sitzung>` | Weiterleitung an Mistral: `chat/completions`, `conversations`, `agents`, `models`, `audio/transcriptions`, `files/<id>/content` |
 | `GET /v1/usage` | Verbrauch des laufenden Monats in Prozent |
 | `GET /healthz` | Lebenszeichen |
 
 `token` ist bei Android der Kauf-Token (purchaseToken), bei iOS die Nummer der ersten Transaktion des Abos
-(originalTransactionId), bei Testern der Code.
+(originalTransactionId), bei Testern der Code, bei der Gratis-Stufe
+eine zufällige Kennung der App-Installation (nur als Prüfsumme gespeichert).
 
 Fehler kommen als `{"message":"…","code":"…"}`: 401 keine/abgelaufene Sitzung, 402 Monatskontingent aufgebraucht,
 403 kein gültiges Abo, 429 zu viele Anfragen, 503 Store nicht erreichbar.
@@ -40,7 +41,8 @@ Nicht geheim (Standardwert in Klammern):
 `TESTER_EXPIRES` (leer = keine Tester), `PLUS_BUDGET_USD` (2.5), `TESTER_BUDGET_USD` (1), `PLUS_PRODUCT_IDS`
 (kigenc_plus_monthly,kigenc_plus_yearly), `ALLOWED_MODELS` (alle Mistral-Modellfamilien: mistral-*, codestral-*, devstral-*, magistral-*, ministral-*, pixtral-*, voxtral-*; ein * am Ende steht für „beginnt mit“),
 `DEFAULT_MODEL` (mistral-small-latest), `REQUESTS_PER_MINUTE` (30), `MAX_BODY_MB` (20), `SESSION_HOURS` (12),
-`RECHECK_HOURS` (6), `ANDROID_PACKAGE` und `APPLE_BUNDLE_ID` (eu.kigenc.app), `PRICES_JSON` (Preise, siehe `src/config.js`).
+`RECHECK_HOURS` (6), `ANDROID_PACKAGE` und `APPLE_BUNDLE_ID` (eu.kigenc.app), `FREE_DAILY_REQUESTS` (10; 0 = Gratis-Stufe aus), `FREE_FROM` (2027-02-01), `FREE_TOTAL_USD` (10, Obergrenze je Monat für
+alle Gratis-Nutzer zusammen), `FREE_MODEL` (mistral-small-latest), `FREE_MAX_TOKENS` (2000), `FREE_MAX_BODY_MB` (6), `PRICES_JSON` (Preise, siehe `src/config.js`).
 
 Ohne Google- bzw. Apple-Angaben startet der Server trotzdem; Abos der jeweiligen Plattform werden dann abgelehnt.
 
@@ -50,6 +52,10 @@ Jede Antwort von Mistral enthält die verbrauchten Tokens; daraus rechnet der Se
 `src/config.js` die Kosten. Ist das Monatskontingent (`PLUS_BUDGET_USD`) erreicht, gibt es bis zum Monatsersten
 (UTC) den Fehler 402. Nicht freigegebene Modelle laufen auf dem Standardmodell. Bilder und Transkription werden
 pauschal berechnet. **Die Preise vor dem Start in der Mistral-Konsole gegenprüfen.**
+
+**Gratis-Stufe:** Ohne Abo 10 Chat-Anfragen je Installation und Tag (deutsche Zeit), immer mit Mistral Small. Websuche,
+Transkription und Bilder über Mistral sind gesperrt. Die Kennung lässt sich durch Neuinstallation erneuern; gegen
+Missbrauch schützt deshalb `FREE_TOTAL_USD`. Das Ausgabenlimit des Mistral-Schlüssels muss Gratis-Stufe und Abos decken.
 
 ## Lokal ausprobieren und testen
 

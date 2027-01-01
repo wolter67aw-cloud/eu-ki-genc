@@ -179,7 +179,7 @@ class StudioViewModel(private val app: KiApp) : ViewModel() {
     private suspend fun requireSettings(): AppSettings? {
         val s = app.settings.current()
         if (!s.hasKey) {
-            _state.update { it.copy(error = "Bitte zuerst deinen Mistral-API-Schlüssel unter „Einstellungen“ eintragen.") }
+            _state.update { it.copy(error = eu.kigenc.app.plus.Plus.noAccessText("Bitte zuerst deinen Mistral-API-Schlüssel unter „Einstellungen“ eintragen.")) }
             return null
         }
         return s

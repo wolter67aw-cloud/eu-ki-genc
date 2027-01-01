@@ -345,6 +345,7 @@ fun ChatScreen(
             EmptyState(
                 isCode = isCode,
                 hasKey = settings?.hasKey ?: true,
+                free = settings?.free ?: false,
                 onSuggestion = { input = it },
                 pinned = state.conversations.filter { it.pinned && it.messages.isNotEmpty() },
                 onOpenPinned = { vm.open(it); input = "" },
@@ -568,6 +569,7 @@ private const val MAX_PINNED_QUICK = 6
 private fun EmptyState(
     isCode: Boolean,
     hasKey: Boolean,
+    free: Boolean,
     onSuggestion: (String) -> Unit,
     pinned: List<Conversation>,
     onOpenPinned: (Conversation) -> Unit,
@@ -614,11 +616,14 @@ private fun EmptyState(
             modifier = Modifier.asHeading()
         )
         Spacer(Modifier.height(6.dp))
+        val freeOpen = eu.kigenc.app.plus.Plus.freeOpen
         Text(
-            if (hasKey) "Europäische KI von Mistral AI – Server in der EU."
-            else "Trage zuerst unter „Einstellungen“ deinen kostenlosen Mistral-API-Schlüssel ein.",
+            if (free) "Kostenlos: ${eu.kigenc.app.plus.PlusConfig.FREE_DAILY} KI-Anfragen am Tag – ohne Anmeldung."
+            else if (hasKey) "Europäische KI von Mistral AI – Server in der EU."
+            else if (freeOpen) "Kostenlos: ${eu.kigenc.app.plus.PlusConfig.FREE_DAILY} KI-Anfragen am Tag – ohne Anmeldung."
+            else "Trage zuerst unter „Einstellungen“ deinen Mistral-API-Schlüssel ein.",
             style = MaterialTheme.typography.bodyMedium,
-            color = if (hasKey) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            color = if (hasKey || freeOpen) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
         projectChooser?.let {
             Spacer(Modifier.height(12.dp))

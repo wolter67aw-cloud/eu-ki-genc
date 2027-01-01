@@ -101,6 +101,7 @@ struct SettingsView: View {
         if settings.usesPlus { return "KI-GenC Plus" }
         if !settings.apiKey.trimmingCharacters(in: .whitespaces).isEmpty { return "Eigener Schlüssel" }
         if settings.usesTestKey { return "Test-Schlüssel" }
+        if settings.usesFree || plus.freeOpen { return "Gratis-Stufe" }
         return "Fehlt"
     }
 
@@ -126,7 +127,10 @@ struct KeySettingsPage: View {
     var body: some View {
         Form {
             Section {
-                if Beta.isExpired && !settings.hasKey {
+                if Plus.shared.freeOpen && !settings.hasOwnOrTestKey {
+                    Text(L("Ein eigener Schlüssel ist freiwillig: \(PlusConfig.freeDaily) KI-Anfragen am Tag sind kostenlos. Für mehr brauchst du ein Mistral-Konto mit Guthaben."))
+                        .font(.callout).foregroundStyle(Theme.secondaryText)
+                } else if Beta.isExpired && !settings.hasKey {
                     Text(L("Die Testphase ist beendet – der eingebaute Test-Schlüssel gilt nicht mehr. Trage hier deinen eigenen Mistral-Schlüssel ein."))
                         .font(.callout).foregroundStyle(.orange)
                 }
@@ -148,7 +152,7 @@ struct KeySettingsPage: View {
                         .accessibilityValue(testing ? L("läuft …") : "")
                 }
                 if let testStatus { Text(L(testStatus)).font(.caption).foregroundStyle(testStatus.hasPrefix("✅") ? .green : .orange) }
-                Link(L("Kostenlosen Schlüssel holen (console.mistral.ai)"), destination: URL(string: "https://console.mistral.ai/api-keys")!).font(.callout)
+                Link(L("Schlüssel bei Mistral erstellen"), destination: URL(string: "https://console.mistral.ai/api-keys")!).font(.callout)
                 if !settings.apiKey.isEmpty { Button(L("Schlüssel entfernen"), role: .destructive) { settings.apiKey = "" } }
             } header: { sectionTitle("Mistral AI") } footer: { Text(L("Der Schlüssel wird nur im iOS-Schlüsselbund dieses Geräts gespeichert.")) }
             .listRowBackground(Theme.card)

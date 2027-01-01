@@ -69,6 +69,7 @@ class MistralClient {
         /** Fehlerkennungen, die der Plus-Server selbst vergibt (siehe server/src/app.js). */
         private val PLUS_CODES = setOf(
             "no_session", "no_entitlement", "budget", "rate", "too_large", "not_found", "bad_request", "upstream", "store",
+            "free_closed", "free_limit", "free_pool", "plus_only",
         )
         private const val MAX_ATTEMPTS = 3
         const val FALLBACK_MODEL = "mistral-small-latest"
@@ -145,8 +146,8 @@ class MistralClient {
             404 -> "Nicht gefunden (404). ${detail.ifBlank { "Modell oder Ressource existiert nicht." }}"
             422 -> "Ungültige Anfrage (422). $detail"
             429 -> "Mistral-Limit erreicht (429)${if (detail.isNotBlank()) ": $detail" else "."} " +
-                "Im kostenlosen Experiment-Tarif sind nur wenige Anfragen pro Sekunde/Minute erlaubt – " +
-                "kurz warten und erneut senden. Deine Limits siehst du auf admin.mistral.ai unter „Limits“."
+                "Kurz warten und erneut senden. Deine Limits siehst du auf admin.mistral.ai unter „Limits“."
+            402 -> "Für diesen Mistral-Schlüssel ist kein Guthaben vorhanden (402). Bitte auf console.mistral.ai Guthaben aufladen."
             in 500..599 -> "Mistral-Server nicht erreichbar ($code). Bitte später erneut versuchen."
             else -> "Fehler $code. $detail"
         }

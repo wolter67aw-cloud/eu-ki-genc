@@ -483,8 +483,9 @@ struct NeedsKeyView: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "key.fill").font(.largeTitle).foregroundStyle(Theme.cyan)
-            Text(L("Mistral-Schlüssel fehlt")).font(.headline)
-            Text(L("Trage deinen kostenlosen API-Schlüssel unter „Optionen“ ein (console.mistral.ai › API Keys)."))
+            Text(L(Plus.shared.freeOpen ? "Keine Verbindung" : "Mistral-Schlüssel fehlt")).font(.headline)
+            Text(L(Plus.shared.freeOpen ? "Die Gratis-Stufe ist gerade nicht erreichbar. Bitte prüfe deine Internetverbindung und öffne die App erneut."
+                   : "Trage deinen API-Schlüssel unter „Optionen“ ein (console.mistral.ai › API Keys)."))
                 .font(.callout).multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText)
         }
         .padding().card().padding()
