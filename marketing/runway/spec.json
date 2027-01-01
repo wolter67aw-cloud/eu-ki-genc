@@ -1,0 +1,16 @@
+{
+  "tasks": [
+    {"name": "01_intro", "endpoint": "/v1/text_to_video", "body": {"model": "kling3.0_pro", "ratio": "1080:1920", "duration": 6,
+      "promptText": "Cinematic macro shot in total darkness, a single beam of electric cyan light sweeps slowly across, glowing particles drift through volumetric fog, dramatic tension, slow push-in, deep navy blue tones, no text, no logos"}},
+    {"name": "02_europa", "endpoint": "/v1/text_to_video", "body": {"model": "kling3.0_pro", "ratio": "1080:1920", "duration": 6,
+      "promptText": "Aerial night flight over a small European old town with warm street lights and a river reflecting the lights, moody cinematic color grade in deep blue and warm amber, slow steady drone move forward, dramatic, no text"}},
+    {"name": "03_netz", "endpoint": "/v1/text_to_video", "body": {"model": "kling3.0_pro", "ratio": "1080:1920", "duration": 6,
+      "promptText": "Abstract neural network of glowing cyan and violet light lines forming and connecting in dark space, shallow depth of field, cinematic, slow camera orbit, dramatic, no text"}},
+    {"name": "04_licht", "endpoint": "/v1/text_to_video", "body": {"model": "kling3.0_pro", "ratio": "1080:1920", "duration": 6,
+      "promptText": "Golden light rays breaking through dark storm clouds, epic reveal, slow motion, cinematic, majestic, deep blue sky turning bright, no text"}},
+    {"name": "05_outro", "endpoint": "/v1/text_to_video", "body": {"model": "kling3.0_pro", "ratio": "1080:1920", "duration": 6,
+      "promptText": "Dark deep blue background with slowly moving soft light streaks in cyan and violet, elegant, minimal, cinematic bokeh, calm after the storm, no text"}},
+    {"name": "06_musik", "endpoint": "/v1/text_to_music", "body": {"model": "eleven_music_v2_5", "duration": 32, "instrumental": true,
+      "promptText": "Dramatic cinematic trailer music, 32 seconds: dark atmospheric opening with a deep boom, building tension with low staccato strings, pulsing synth bass and taiko drums, rising riser into a huge impact hit at about 21 seconds, then a triumphant hopeful resolve with brass and choir pads, clean ending, no vocals"}}
+  ]
+}

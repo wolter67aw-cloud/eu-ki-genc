@@ -1,0 +1,41 @@
+name: Runway-Clips
+
+# Erzeugt Werbe-Clips und Musik über die Runway-API (nur manuell). Der Schlüssel kommt aus dem Secret
+# RUNWAYML_API_SECRET; die Ergebnisse landen im Zweig „werbevideo-runway“ (nicht in der App).
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: "Auftragsdatei (Pfad im Repo)"
+        default: marketing/runway/spec.json
+
+permissions:
+  contents: write
+
+jobs:
+  runway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ergebnis-Zweig holen
+        run: |
+          git fetch origin werbevideo-runway || true
+          mkdir -p out
+          if git rev-parse --verify -q origin/werbevideo-runway >/dev/null; then
+            git --work-tree=out checkout origin/werbevideo-runway -- . || true
+            git reset -q
+          fi
+      - name: Clips erzeugen
+        env:
+          RUNWAYML_API_SECRET: ${{ secrets.RUNWAYML_API_SECRET }}
+        run: python3 marketing/runway/generate.py "${{ github.event.inputs.spec }}" out
+      - name: Ergebnisse speichern
+        if: always()
+        run: |
+          cd out
+          [ -n "$(ls -A)" ] || exit 0
+          git init -q -b werbevideo-runway
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Runway-Clips ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" werbevideo-runway
