@@ -359,6 +359,7 @@ struct StartView: View {
             ScrollView {
                 if let c = model.category { define(c) } else { home }
             }
+            .followUpHost()
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.backgroundGradient.ignoresSafeArea())
             .alert(L("Favorit umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

@@ -1,6 +1,18 @@
 package eu.kigenc.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,36 +91,57 @@ fun FollowUpField(placeholder: String, onSend: (String) -> Unit) {
     }
 }
 
-private data class FollowTurn(val question: String, val answer: String = "", val error: String? = null)
+data class FollowTurn(val question: String, val answer: String = "", val error: String? = null)
 
 private const val FOLLOW_SYSTEM =
     "Du bist KI-GenC, ein hilfsbereiter Assistent. Der Nutzer arbeitet an einem Ergebnis weiter, das du vorher erstellt hast. " +
         "Setze seine Anweisung um (z. B. kürzen, umformulieren, ergänzen, eine Variante schreiben oder eine Frage dazu beantworten). " +
         "Gib bei Änderungen das überarbeitete Ergebnis vollständig aus. Antworte auf Deutsch, klar gegliedert in Markdown."
 
-/**
- * Weiterarbeiten an einem Ergebnis (Startseite, Werkzeuge, Studio): Eingabefeld unter dem Ergebnis,
- * jede Anweisung mit eigener Antwort darunter. Die KI bekommt das Ergebnis und die letzten Schritte mit.
- */
-@Composable
-fun ResultFollowUp(base: String, kind: String = "Ergebnis") {
-    val app = LocalContext.current.app
-    val scope = rememberCoroutineScope()
-    val copy = rememberCopyToClipboard()
-    val context = LocalContext.current
-    var turns by remember(base) { mutableStateOf(listOf<FollowTurn>()) }
-    var busy by remember(base) { mutableStateOf(false) }
-    var job by remember { mutableStateOf<Job?>(null) }
+const val FOLLOW_PLACEHOLDER = "Weiterarbeiten: z. B. „Kürzer“ oder „Noch eine Variante“"
 
-    fun update(i: Int, f: (FollowTurn) -> FollowTurn) {
-        turns = turns.toMutableList().also { if (i in it.indices) it[i] = f(it[i]) }
+/**
+ * Weiterarbeiten an einem Ergebnis: hält das Ergebnis, die Anweisungen und Antworten.
+ * Ein Bildschirm (Startseite, Werkzeug, Studio) stellt ihn bereit und zeigt unten fest die Eingabeleiste –
+ * wie bei Claude. Ergebnis-Karten melden ihr Ergebnis an und zeigen die Antworten darunter.
+ */
+class FollowUpController internal constructor(private val app: eu.kigenc.app.KiApp, private val scope: CoroutineScope) {
+    var base by mutableStateOf("")
+        private set
+    var kind by mutableStateOf("Ergebnis")
+        private set
+    val turns = mutableStateListOf<FollowTurn>()
+    var busy by mutableStateOf(false)
+        private set
+    private var job: Job? = null
+    private var owner by mutableStateOf<Any?>(null)
+
+    /** Gehört die Leiste gerade zu dieser Ergebnis-Karte? (Bei mehreren Karten gewinnt die erste.) */
+    fun owns(key: Any) = owner === key
+
+    fun attach(owner: Any, text: String, kind: String) {
+        if (this.owner != null && this.owner !== owner) return
+        this.owner = owner
+        if (text != base) { job?.cancel(); turns.clear(); busy = false; base = text }
+        this.kind = kind
     }
 
+    fun detach(owner: Any) {
+        if (this.owner !== owner) return
+        job?.cancel(); turns.clear(); busy = false; base = ""; this.owner = null
+    }
+
+    fun stop() { job?.cancel() }
+
+    private fun update(i: Int, f: (FollowTurn) -> FollowTurn) { if (i in turns.indices) turns[i] = f(turns[i]) }
+
     fun ask(q: String) {
-        if (busy) return
+        if (busy || base.isBlank()) return
         val before = turns.filter { it.answer.isNotBlank() }
         val idx = turns.size
-        turns = turns + FollowTurn(q)
+        val result = base
+        val what = kind
+        turns += FollowTurn(q)
         busy = true
         job = scope.launch {
             try {
@@ -119,7 +152,7 @@ fun ResultFollowUp(base: String, kind: String = "Ergebnis") {
                 }
                 val msgs = buildList {
                     add(ApiMessage("system", FOLLOW_SYSTEM))
-                    add(ApiMessage("user", "Bisheriges Ergebnis ($kind):\n\n$base"))
+                    add(ApiMessage("user", "Bisheriges Ergebnis ($what):\n\n$result"))
                     add(ApiMessage("assistant", "Verstanden. Was soll ich daran ändern oder ergänzen?"))
                     before.takeLast(5).forEach { add(ApiMessage("user", it.question)); add(ApiMessage("assistant", it.answer)) }
                     add(ApiMessage("user", q))
@@ -142,15 +175,55 @@ fun ResultFollowUp(base: String, kind: String = "Ergebnis") {
             }
         }
     }
+}
 
+@Composable
+fun rememberFollowUpController(): FollowUpController {
+    val app = LocalContext.current.app
+    val scope = rememberCoroutineScope()
+    return remember { FollowUpController(app, scope) }
+}
+
+/** Vom Bildschirm bereitgestellt: dann zeigt die Ergebnis-Karte kein eigenes Feld, die Leiste sitzt unten. */
+val LocalFollowUp = staticCompositionLocalOf<FollowUpController?> { null }
+
+/** Feste Eingabeleiste unten (wie bei Claude), sobald es ein Ergebnis gibt. */
+@Composable
+fun FollowUpBar(ctl: FollowUpController) {
+    if (ctl.base.isBlank()) return
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth().imePadding()) {
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            if (ctl.busy) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(10.dp))
+                    Text("Arbeite daran …", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    TextButton(onClick = ctl::stop) { Text("Stoppen") }
+                }
+            } else {
+                FollowUpField(FOLLOW_PLACEHOLDER, onSend = ctl::ask)
+            }
+        }
+    }
+}
+
+/** Anweisungen und Antworten unter dem Ergebnis; die neueste wird ins Bild gescrollt. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun FollowUpTurns(ctl: FollowUpController) {
+    val copy = rememberCopyToClipboard()
+    val context = LocalContext.current
+    val lastRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(ctl.turns.size) { if (ctl.turns.isNotEmpty()) runCatching { lastRequester.bringIntoView() } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        turns.forEachIndexed { i, t ->
-            val working = busy && i == turns.lastIndex
+        ctl.turns.forEachIndexed { i, t ->
+            val working = ctl.busy && i == ctl.turns.lastIndex
             androidx.compose.material3.Text(
                 t.question,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .align(Alignment.End)
+                    .then(if (i == ctl.turns.lastIndex) Modifier.bringIntoViewRequester(lastRequester) else Modifier)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(14.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .semantics { contentDescription = I18n.tr("Du: ") + t.question },
@@ -172,10 +245,27 @@ fun ResultFollowUp(base: String, kind: String = "Ergebnis") {
                 }
             }
         }
-        if (busy) {
-            TextButton(onClick = { job?.cancel() }, modifier = Modifier.align(Alignment.End)) { Text("Stoppen") }
-        } else {
-            FollowUpField("Weiterarbeiten: z. B. „Kürzer“ oder „Noch eine Variante“", onSend = ::ask)
+    }
+}
+
+/**
+ * Weiterarbeiten an einem Ergebnis (Startseite, Werkzeuge, Studio). Stellt der Bildschirm einen
+ * [LocalFollowUp] bereit, sitzt die Eingabe unten fest; sonst steht das Feld direkt unter dem Ergebnis.
+ */
+@Composable
+fun ResultFollowUp(base: String, kind: String = "Ergebnis") {
+    val host = LocalFollowUp.current
+    val key = remember { Any() }
+    val ctl = host ?: rememberFollowUpController()
+    SideEffect { ctl.attach(key, base, kind) }
+    DisposableEffect(ctl) { onDispose { ctl.detach(key) } }
+    if (!ctl.owns(key)) return
+    Column(Modifier.fillMaxWidth()) {
+        FollowUpTurns(ctl)
+        if (host == null) {
+            Spacer(Modifier.height(8.dp))
+            if (ctl.busy) TextButton(onClick = ctl::stop, modifier = Modifier.align(Alignment.End)) { Text("Stoppen") }
+            else FollowUpField(FOLLOW_PLACEHOLDER, onSend = ctl::ask)
         }
     }
 }

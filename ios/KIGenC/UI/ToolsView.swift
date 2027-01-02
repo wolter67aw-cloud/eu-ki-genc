@@ -78,7 +78,7 @@ struct ToolsView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
                             ForEach(group.entries) { e in
                                 NavigationLink {
-                                    e.dest.navigationTitle(L(e.navTitle ?? e.title)).navigationBarTitleDisplayMode(.inline)
+                                    e.dest.followUpHost().navigationTitle(L(e.navTitle ?? e.title)).navigationBarTitleDisplayMode(.inline)
                                         .background(Theme.backgroundGradient.ignoresSafeArea())
                                 } label: {
                                     HStack(spacing: 10) {

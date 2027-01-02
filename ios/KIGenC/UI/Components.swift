@@ -240,12 +240,18 @@ struct ResultActions: View {
     var followUp = true
     @State private var saved = false
     @ObservedObject private var speaker = Speaker.shared
+    @Environment(\.followUpHost) private var host
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             actionsRow
             if followUp && image == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                ResultFollowUp(base: text, kind: kind).id(text)
+                if let host {
+                    // Der Bildschirm zeigt die Eingabeleiste unten fest (wie bei Claude)
+                    HostedFollowUp(ctl: host, base: text, kind: kind)
+                } else {
+                    ResultFollowUp(base: text, kind: kind).id(text)
+                }
             }
         }
     }
@@ -622,29 +628,99 @@ struct LinksMenu: View {
     }
 }
 
-/// Weiterarbeiten an einem Ergebnis (Startseite, Werkzeuge, Studio): jede Anweisung mit eigener Antwort.
-/// Die KI bekommt das Ergebnis und die letzten Schritte mit.
-struct ResultFollowUp: View {
-    let base: String
-    var kind = "Ergebnis"
-    @ObservedObject private var settings = AppSettings.shared
-    @State private var turns: [FollowTurn] = []
-    @State private var busy = false
-    @State private var task: Task<Void, Never>?
-
-    struct FollowTurn: Identifiable {
+/// Weiterarbeiten an einem Ergebnis: hält Ergebnis, Anweisungen und Antworten. Ein Bildschirm
+/// (Startseite, Werkzeug) stellt ihn bereit und zeigt unten fest die Eingabeleiste – wie bei Claude.
+@MainActor
+final class FollowUpController: ObservableObject {
+    struct Turn: Identifiable {
         let id = UUID()
         let question: String
         var answer = ""
         var error: String?
     }
 
+    @Published private(set) var base = ""
+    @Published private(set) var turns: [Turn] = []
+    @Published private(set) var busy = false
+    @Published private(set) var owner: UUID?
+    private(set) var kind = "Ergebnis"
+    private var task: Task<Void, Never>?
+
     private static let system = "Du bist KI-GenC, ein hilfsbereiter Assistent. Der Nutzer arbeitet an einem Ergebnis weiter, das du vorher erstellt hast. Setze seine Anweisung um (z. B. kürzen, umformulieren, ergänzen, eine Variante schreiben oder eine Frage dazu beantworten). Gib bei Änderungen das überarbeitete Ergebnis vollständig aus. Antworte auf Deutsch, klar gegliedert in Markdown."
+
+    /// Ergebnis anmelden; bei mehreren Ergebnis-Karten gewinnt die erste.
+    func attach(_ key: UUID, text: String, kind: String) {
+        if let owner, owner != key { return }
+        owner = key
+        if text != base { task?.cancel(); turns = []; busy = false; base = text }
+        self.kind = kind
+    }
+
+    func detach(_ key: UUID) {
+        guard owner == key else { return }
+        task?.cancel(); turns = []; busy = false; base = ""; owner = nil
+    }
+
+    func stop() { task?.cancel() }
+
+    func ask(_ q: String) {
+        guard !busy, !base.isEmpty else { return }
+        let settings = AppSettings.shared
+        let before = turns.filter { !$0.answer.isEmpty }
+        turns.append(Turn(question: q))
+        let idx = turns.count - 1
+        guard settings.hasKey else {
+            turns[idx].error = "Bitte zuerst deinen Mistral-API-Schlüssel unter „Optionen“ eintragen."
+            return
+        }
+        busy = true
+        var msgs = [
+            ApiMessage(role: "system", text: Self.system),
+            ApiMessage(role: "user", text: "Bisheriges Ergebnis (\(kind)):\n\n\(base)"),
+            ApiMessage(role: "assistant", text: "Verstanden. Was soll ich daran ändern oder ergänzen?"),
+        ]
+        for t in before.suffix(5) {
+            msgs.append(ApiMessage(role: "user", text: t.question))
+            msgs.append(ApiMessage(role: "assistant", text: t.answer))
+        }
+        msgs.append(ApiMessage(role: "user", text: q))
+        let key = settings.key, model = settings.chatModel
+        task = Task { @MainActor in
+            do {
+                for try await c in MistralClient.shared.stream(key: key, model: model, messages: msgs, temperature: 0.5) {
+                    if idx < turns.count { turns[idx].answer += c }
+                }
+            } catch {
+                ErrorLog.report(error, context: "Weiterarbeiten")
+                if idx < turns.count && turns[idx].answer.isEmpty {
+                    turns[idx].error = Task.isCancelled ? "Abgebrochen." : friendly(error)
+                }
+            }
+            busy = false
+        }
+    }
+}
+
+private struct FollowUpHostKey: EnvironmentKey {
+    static let defaultValue: FollowUpController? = nil
+}
+
+extension EnvironmentValues {
+    /// Vom Bildschirm bereitgestellt: dann sitzt die Eingabe zum Weiterarbeiten unten fest.
+    var followUpHost: FollowUpController? {
+        get { self[FollowUpHostKey.self] }
+        set { self[FollowUpHostKey.self] = newValue }
+    }
+}
+
+/// Anweisungen und Antworten unter einem Ergebnis.
+struct FollowUpTurnsView: View {
+    @ObservedObject var ctl: FollowUpController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(turns) { t in
-                let working = busy && t.id == turns.last?.id
+            ForEach(ctl.turns) { t in
+                let working = ctl.busy && t.id == ctl.turns.last?.id
                 Text(t.question)
                     .font(.callout)
                     .foregroundStyle(Theme.text)
@@ -671,49 +747,86 @@ struct ResultFollowUp: View {
                     }
                 }
             }
-            if busy {
-                Button(L("Stoppen")) { task?.cancel() }
-                    .font(.callout).foregroundStyle(Theme.cyan)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            } else {
-                InlineFollowUp(placeholder: "Weiterarbeiten: z. B. „Kürzer“ oder „Noch eine Variante“") { ask($0) }
-            }
-        }
-    }
-
-    private func ask(_ q: String) {
-        guard !busy else { return }
-        let before = turns.filter { !$0.answer.isEmpty }
-        turns.append(FollowTurn(question: q))
-        let idx = turns.count - 1
-        guard settings.hasKey else {
-            turns[idx].error = "Bitte zuerst deinen Mistral-API-Schlüssel unter „Optionen“ eintragen."
-            return
-        }
-        busy = true
-        var msgs = [
-            ApiMessage(role: "system", text: Self.system),
-            ApiMessage(role: "user", text: "Bisheriges Ergebnis (\(kind)):\n\n\(base)"),
-            ApiMessage(role: "assistant", text: "Verstanden. Was soll ich daran ändern oder ergänzen?"),
-        ]
-        for t in before.suffix(5) {
-            msgs.append(ApiMessage(role: "user", text: t.question))
-            msgs.append(ApiMessage(role: "assistant", text: t.answer))
-        }
-        msgs.append(ApiMessage(role: "user", text: q))
-        task = Task { @MainActor in
-            do {
-                for try await c in MistralClient.shared.stream(key: settings.key, model: settings.chatModel, messages: msgs, temperature: 0.5) {
-                    if idx < turns.count { turns[idx].answer += c }
-                }
-            } catch {
-                ErrorLog.report(error, context: "Weiterarbeiten")
-                if idx < turns.count && turns[idx].answer.isEmpty {
-                    turns[idx].error = Task.isCancelled ? "Abgebrochen." : friendly(error)
-                }
-            }
-            busy = false
         }
     }
 }
 
+/// Ergebnis beim Bildschirm anmelden und die Antworten darunter zeigen (Eingabe unten fest).
+struct HostedFollowUp: View {
+    @ObservedObject var ctl: FollowUpController
+    let base: String
+    let kind: String
+    @State private var key = UUID()
+
+    var body: some View {
+        Group {
+            if ctl.owner == key { FollowUpTurnsView(ctl: ctl) }
+        }
+        .onAppear { ctl.attach(key, text: base, kind: kind) }
+        .onChange(of: base) { _, new in ctl.attach(key, text: new, kind: kind) }
+        .onDisappear { ctl.detach(key) }
+    }
+}
+
+/// Ohne Bildschirm-Leiste: Feld direkt unter dem Ergebnis.
+struct ResultFollowUp: View {
+    let base: String
+    var kind = "Ergebnis"
+    @StateObject private var ctl = FollowUpController()
+    @State private var key = UUID()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FollowUpTurnsView(ctl: ctl)
+            if ctl.busy {
+                Button(L("Stoppen")) { ctl.stop() }
+                    .font(.callout).foregroundStyle(Theme.cyan)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                InlineFollowUp(placeholder: "Weiterarbeiten: z. B. „Kürzer“ oder „Noch eine Variante“") { ctl.ask($0) }
+            }
+        }
+        .onAppear { ctl.attach(key, text: base, kind: kind) }
+    }
+}
+
+/// Feste Eingabeleiste unten (wie bei Claude), sobald es ein Ergebnis gibt.
+struct FollowUpBar: View {
+    @ObservedObject var ctl: FollowUpController
+
+    var body: some View {
+        if !ctl.base.isEmpty {
+            Group {
+                if ctl.busy {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(L("Arbeite daran …")).foregroundStyle(Theme.secondaryText)
+                        Spacer()
+                        Button(L("Stoppen")) { ctl.stop() }.foregroundStyle(Theme.cyan)
+                    }
+                    .padding(.horizontal, 16).frame(height: 48)
+                } else {
+                    InlineFollowUp(placeholder: "Weiterarbeiten: z. B. „Kürzer“ oder „Noch eine Variante“") { ctl.ask($0) }
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.ultraThinMaterial)
+        }
+    }
+}
+
+/// Stellt einem Bildschirm das Weiterarbeiten mit fester Eingabeleiste unten bereit.
+struct FollowUpHostModifier: ViewModifier {
+    @StateObject private var ctl = FollowUpController()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.followUpHost, ctl)
+            .safeAreaInset(edge: .bottom) { FollowUpBar(ctl: ctl) }
+    }
+}
+
+extension View {
+    /// Weiterarbeiten wie bei Claude: Eingabeleiste unten, sobald ein Ergebnis angezeigt wird.
+    func followUpHost() -> some View { modifier(FollowUpHostModifier()) }
+}

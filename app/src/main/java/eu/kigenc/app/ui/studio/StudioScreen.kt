@@ -132,9 +132,13 @@ fun StudioScreen(vm: StudioViewModel, modifier: Modifier = Modifier, onBack: (()
         }
     }
 
+    // Weiterarbeiten: Eingabeleiste unten fest, sobald ein Text-Ergebnis da ist (wie bei Claude)
+    val followUp = eu.kigenc.app.ui.components.rememberFollowUpController()
+    androidx.compose.runtime.CompositionLocalProvider(eu.kigenc.app.ui.components.LocalFollowUp provides followUp) {
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (tab == 0) eu.kigenc.app.ui.components.FollowUpBar(followUp) },
         topBar = {
             Column {
                 TopAppBar(
@@ -176,6 +180,7 @@ fun StudioScreen(vm: StudioViewModel, modifier: Modifier = Modifier, onBack: (()
                 contentPadding = padding,
             )
         }
+    }
     }
 }
 

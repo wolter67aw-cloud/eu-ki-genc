@@ -68,9 +68,13 @@ fun StartScreen(
     }
     BackHandler(enabled = category != null) { vm.choose(null) }
 
+    // Weiterarbeiten: Eingabeleiste unten fest, sobald ein Ergebnis da ist (wie bei Claude)
+    val followUp = eu.kigenc.app.ui.components.rememberFollowUpController()
+    androidx.compose.runtime.CompositionLocalProvider(eu.kigenc.app.ui.components.LocalFollowUp provides followUp) {
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (category != null) eu.kigenc.app.ui.components.FollowUpBar(followUp) },
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -85,6 +89,7 @@ fun StartScreen(
     ) { inner ->
         val cat = category
         if (cat == null) StartHome(vm, inner, onShowAll) else StartDefine(vm, cat, inner, onOpenTool)
+    }
     }
 }
 

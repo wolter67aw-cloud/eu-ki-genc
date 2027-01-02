@@ -162,21 +162,26 @@ fun ToolScaffold(
             onMessageShown()
         }
     }
-    Scaffold(
-        modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text(title, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+    // Weiterarbeiten: Eingabeleiste unten fest, sobald ein Ergebnis da ist (wie bei Claude)
+    val followUp = eu.kigenc.app.ui.components.rememberFollowUpController()
+    androidx.compose.runtime.CompositionLocalProvider(eu.kigenc.app.ui.components.LocalFollowUp provides followUp) {
+        Scaffold(
+            modifier = modifier,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = { Text(title, fontWeight = FontWeight.SemiBold) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        }
                     }
-                }
-            )
-        },
-        content = content,
-    )
+                )
+            },
+            bottomBar = { eu.kigenc.app.ui.components.FollowUpBar(followUp) },
+            content = content,
+        )
+    }
 }
 
 /** Karte mit einer KI-Antwort und Aktionen (Kopieren, Vorlesen, Teilen). */
