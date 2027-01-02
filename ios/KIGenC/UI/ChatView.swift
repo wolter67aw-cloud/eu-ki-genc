@@ -825,7 +825,7 @@ struct MessageRow: View {
                             MarkdownView(text: message.text)
                             if !busy {
                                 HStack(spacing: 18) {
-                                    ResultActions(text: message.text, kind: "Chat")
+                                    ResultActions(text: message.text, kind: "Chat", followUp: false)
                                     if let onRegenerate {
                                         Button(action: onRegenerate) { Image(systemName: "arrow.clockwise") }
                                             .font(.callout).foregroundStyle(Theme.cyan)

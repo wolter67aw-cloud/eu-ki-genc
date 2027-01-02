@@ -403,7 +403,7 @@ fun ChatScreen(
                 // Nach jeder Antwort: Eingabefeld direkt darunter, um gleich weiterzuarbeiten
                 if (!state.streaming && messages.last().role == Role.ASSISTANT && messages.last().text.isNotBlank()) {
                     item(key = "weiter") {
-                        InlineFollowUp(
+                        eu.kigenc.app.ui.components.FollowUpField(
                             placeholder = if (isCode) "Weiter am Code: z. B. „Füge Fehlerbehandlung hinzu“" else "Weiterfragen …",
                             onSend = { vm.send(it) },
                         )
@@ -1097,36 +1097,4 @@ private fun ToolToggleItem(label: String, sub: String, icon: androidx.compose.ui
         trailingIcon = { androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null) },
         onClick = onClick,
     )
-}
-
-/** Eingabefeld direkt unter der letzten Antwort (zusätzlich zur Leiste unten), um ohne Umweg weiterzuarbeiten. */
-@Composable
-private fun InlineFollowUp(placeholder: String, onSend: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    fun send() {
-        val t = text.trim()
-        if (t.isNotEmpty()) { onSend(t); text = "" }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            maxLines = 6,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),
-            shape = RoundedCornerShape(24.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            ),
-            modifier = Modifier.weight(1f).semantics { contentDescription = eu.kigenc.app.i18n.I18n.tr(placeholder) },
-        )
-        Spacer(Modifier.size(6.dp))
-        FilledIconButton(onClick = { send() }, enabled = text.isNotBlank(), modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = eu.kigenc.app.i18n.I18n.tr("Senden"))
-        }
-    }
 }

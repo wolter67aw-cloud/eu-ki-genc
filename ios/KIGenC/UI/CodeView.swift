@@ -58,7 +58,7 @@ struct CodeContent: View {
                     if !result.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             MarkdownView(text: result)
-                            if !busy || !followUps.isEmpty { ResultActions(text: result, kind: "Code") }
+                            if !busy || !followUps.isEmpty { ResultActions(text: result, kind: "Code", followUp: false) }
                         }
                         .card()
                     }
@@ -74,7 +74,7 @@ struct CodeContent: View {
                         if !turn.answer.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
                                 MarkdownView(text: turn.answer)
-                                if !busy || turn.id != followUps.last?.id { ResultActions(text: turn.answer, kind: "Code") }
+                                if !busy || turn.id != followUps.last?.id { ResultActions(text: turn.answer, kind: "Code", followUp: false) }
                             }
                             .card()
                         }

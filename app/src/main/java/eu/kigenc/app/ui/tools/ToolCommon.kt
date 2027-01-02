@@ -217,6 +217,8 @@ fun ResultCard(text: String, busy: Boolean, speakId: String, modifier: Modifier 
                     eu.kigenc.app.ui.components.LivePreviewButton(text)
                     eu.kigenc.app.ui.components.ExportButton(text)
                 }
+                // Weiterarbeiten: weitere Anweisungen zum Ergebnis
+                eu.kigenc.app.ui.components.ResultFollowUp(text)
             }
         }
     }

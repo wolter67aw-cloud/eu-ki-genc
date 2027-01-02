@@ -342,6 +342,8 @@ private fun TextStudio(
                                     }
                                 }
                             }
+                            // Weiterarbeiten: weitere Anweisungen zum Text
+                            eu.kigenc.app.ui.components.ResultFollowUp(state.textOutput, state.template.title)
                         }
                     }
                 }

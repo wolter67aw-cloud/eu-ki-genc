@@ -236,10 +236,21 @@ struct ResultActions: View {
     let text: String
     var image: UIImage? = nil
     var kind = "Ergebnis"
+    /// Eingabefeld zum Weiterarbeiten unter dem Ergebnis (im Chat/Code-Assistenten gibt es ein eigenes)
+    var followUp = true
     @State private var saved = false
     @ObservedObject private var speaker = Speaker.shared
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            actionsRow
+            if followUp && image == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                ResultFollowUp(base: text, kind: kind).id(text)
+            }
+        }
+    }
+
+    private var actionsRow: some View {
         HStack(spacing: 18) {
             Button { UIPasteboard.general.string = text } label: { Image(systemName: "doc.on.doc") }
                 .accessibilityLabel("Kopieren")
@@ -607,6 +618,101 @@ struct LinksMenu: View {
                 Image(systemName: "link")
             }
             .accessibilityLabel(L("Links in der Antwort") + " (\(links.count))")
+        }
+    }
+}
+
+/// Weiterarbeiten an einem Ergebnis (Startseite, Werkzeuge, Studio): jede Anweisung mit eigener Antwort.
+/// Die KI bekommt das Ergebnis und die letzten Schritte mit.
+struct ResultFollowUp: View {
+    let base: String
+    var kind = "Ergebnis"
+    @ObservedObject private var settings = AppSettings.shared
+    @State private var turns: [FollowTurn] = []
+    @State private var busy = false
+    @State private var task: Task<Void, Never>?
+
+    struct FollowTurn: Identifiable {
+        let id = UUID()
+        let question: String
+        var answer = ""
+        var error: String?
+    }
+
+    private static let system = "Du bist KI-GenC, ein hilfsbereiter Assistent. Der Nutzer arbeitet an einem Ergebnis weiter, das du vorher erstellt hast. Setze seine Anweisung um (z. B. kürzen, umformulieren, ergänzen, eine Variante schreiben oder eine Frage dazu beantworten). Gib bei Änderungen das überarbeitete Ergebnis vollständig aus. Antworte auf Deutsch, klar gegliedert in Markdown."
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(turns) { t in
+                let working = busy && t.id == turns.last?.id
+                Text(t.question)
+                    .font(.callout)
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Theme.userBubble, in: RoundedRectangle(cornerRadius: 14))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityLabel(L("Du: ") + t.question)
+                if let e = t.error {
+                    Text(L(e)).font(.callout).foregroundStyle(.orange)
+                } else if t.answer.isEmpty && working {
+                    HStack(spacing: 8) { ProgressView(); Text(L("Arbeite daran …")).foregroundStyle(Theme.secondaryText) }
+                } else {
+                    MarkdownView(text: t.answer)
+                    if !working {
+                        HStack(spacing: 18) {
+                            Button { UIPasteboard.general.string = t.answer } label: { Image(systemName: "doc.on.doc") }
+                                .accessibilityLabel(L("Kopieren"))
+                            LinksMenu(text: t.answer)
+                            ShareLink(item: t.answer) { Image(systemName: "square.and.arrow.up") }
+                                .accessibilityLabel(L("Teilen"))
+                        }
+                        .font(.callout)
+                        .foregroundStyle(Theme.cyan)
+                    }
+                }
+            }
+            if busy {
+                Button(L("Stoppen")) { task?.cancel() }
+                    .font(.callout).foregroundStyle(Theme.cyan)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                InlineFollowUp(placeholder: "Weiterarbeiten: z. B. „Kürzer“ oder „Noch eine Variante“") { ask($0) }
+            }
+        }
+    }
+
+    private func ask(_ q: String) {
+        guard !busy else { return }
+        let before = turns.filter { !$0.answer.isEmpty }
+        turns.append(FollowTurn(question: q))
+        let idx = turns.count - 1
+        guard settings.hasKey else {
+            turns[idx].error = "Bitte zuerst deinen Mistral-API-Schlüssel unter „Optionen“ eintragen."
+            return
+        }
+        busy = true
+        var msgs = [
+            ApiMessage(role: "system", text: Self.system),
+            ApiMessage(role: "user", text: "Bisheriges Ergebnis (\(kind)):\n\n\(base)"),
+            ApiMessage(role: "assistant", text: "Verstanden. Was soll ich daran ändern oder ergänzen?"),
+        ]
+        for t in before.suffix(5) {
+            msgs.append(ApiMessage(role: "user", text: t.question))
+            msgs.append(ApiMessage(role: "assistant", text: t.answer))
+        }
+        msgs.append(ApiMessage(role: "user", text: q))
+        task = Task { @MainActor in
+            do {
+                for try await c in MistralClient.shared.stream(key: settings.key, model: settings.chatModel, messages: msgs, temperature: 0.5) {
+                    if idx < turns.count { turns[idx].answer += c }
+                }
+            } catch {
+                ErrorLog.report(error, context: "Weiterarbeiten")
+                if idx < turns.count && turns[idx].answer.isEmpty {
+                    turns[idx].error = Task.isCancelled ? "Abgebrochen." : friendly(error)
+                }
+            }
+            busy = false
         }
     }
 }
