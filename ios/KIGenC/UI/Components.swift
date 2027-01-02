@@ -491,3 +491,39 @@ struct NeedsKeyView: View {
         .padding().card().padding()
     }
 }
+
+/// Eingabefeld direkt unter der letzten Antwort (Chat und Code-Assistent), um ohne Umweg weiterzuarbeiten.
+struct InlineFollowUp: View {
+    let placeholder: String
+    let onSend: (String) -> Void
+    @State private var text = ""
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField(L(placeholder), text: $text, axis: .vertical)
+                .lineLimit(1...6)
+                .foregroundStyle(Theme.text)
+                .padding(.vertical, 8)
+            Button {
+                let t = trimmed
+                guard !t.isEmpty else { return }
+                text = ""
+                onSend(t)
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 36, height: 36)
+                    .background(Theme.accentGradient, in: Circle())
+                    .foregroundStyle(Theme.onAccent)
+            }
+            .disabled(trimmed.isEmpty)
+            .opacity(trimmed.isEmpty ? 0.5 : 1)
+            .accessibilityLabel(L("Senden"))
+        }
+        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.cyan.opacity(0.35), lineWidth: 1))
+    }
+}

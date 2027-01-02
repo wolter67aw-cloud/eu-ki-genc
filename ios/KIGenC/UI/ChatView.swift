@@ -445,6 +445,14 @@ struct ChatView: View {
                             .animation(.easeInOut(duration: 0.5), value: flashID)
                             .id(m.id)
                     }
+                    // Nach jeder Antwort: Eingabefeld direkt darunter, um gleich weiterzuarbeiten
+                    if !model.busy, let last = model.conversation.messages.last, last.role == "assistant",
+                       !last.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        InlineFollowUp(placeholder: "Weiterfragen …") { text in
+                            model.input = text
+                            model.send(settings: settings)
+                        }
+                    }
                     Color.clear.frame(height: 1).id("bottom")
                 }
                 .padding()
