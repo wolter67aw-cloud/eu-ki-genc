@@ -159,7 +159,9 @@ struct MarkdownView: View {
     }
 
     private func inline(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        // Nackte Adressen (https://…) als Links, damit man sie antippen kann
+        let md = LinkFinder.linkify(s)
+        return (try? AttributedString(markdown: md, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
     }
 }
 
@@ -241,6 +243,8 @@ struct ResultActions: View {
         HStack(spacing: 18) {
             Button { UIPasteboard.general.string = text } label: { Image(systemName: "doc.on.doc") }
                 .accessibilityLabel("Kopieren")
+            // Links der Antwort öffnen oder kopieren (nur sichtbar, wenn es welche gibt)
+            if image == nil { LinksMenu(text: text) }
             if let image {
                 ShareLink(item: Image(uiImage: image), preview: SharePreview("KI-GenC Bild", image: Image(uiImage: image))) { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Teilen")
@@ -527,3 +531,83 @@ struct InlineFollowUp: View {
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.cyan.opacity(0.35), lineWidth: 1))
     }
 }
+
+/// Links in KI-Antworten finden (Markdown-Links und nackte Adressen).
+enum LinkFinder {
+    private static let md = try! NSRegularExpression(pattern: #"\[[^\]]*\]\((https?://[^\s)]+)\)"#)
+    /// Nackte Adresse – nicht direkt nach „(“, „[“, „<“ oder Anführungszeichen (dort steckt sie schon in einem Link).
+    private static let bare = try! NSRegularExpression(pattern: #"(?<![(\[<"'=/])https?://[^\s<>()\[\]"'`]+"#)
+
+    /// Satzzeichen am Ende gehören nicht zur Adresse.
+    static func clean(_ url: String) -> String {
+        var u = url
+        while let last = u.last, ".,;:!?*_“”»«".contains(last) { u.removeLast() }
+        return u
+    }
+
+    static func extract(_ text: String) -> [String] {
+        let ns = text as NSString
+        var out: [String] = []
+        for m in md.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            out.append(clean(ns.substring(with: m.range(at: 1))))
+        }
+        for m in bare.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            out.append(clean(ns.substring(with: m.range)))
+        }
+        var seen = Set<String>()
+        return Array(out.filter { $0.count > 10 && seen.insert($0).inserted }.prefix(10))
+    }
+
+    /// Macht aus nackten Adressen Markdown-Links.
+    static func linkify(_ s: String) -> String {
+        guard s.contains("http") else { return s }
+        let ns = s as NSString
+        var result = ""
+        var last = 0
+        for m in bare.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            let raw = ns.substring(with: m.range)
+            let url = clean(raw)
+            result += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            result += "[\(url)](\(url))"
+            last = m.range.location + (url as NSString).length
+        }
+        result += ns.substring(from: last)
+        return result
+    }
+
+    /// Kurze Beschriftung: Domain und Anfang des Pfads.
+    static func label(_ url: String) -> String {
+        guard let u = URL(string: url), let host = u.host else { return url }
+        var path = u.path
+        if path.count > 28 { path = String(path.prefix(28)) + "…" }
+        return host.replacingOccurrences(of: "www.", with: "") + (path.count > 1 ? path : "")
+    }
+}
+
+/// Menü in der Aktionszeile: alle Links der Antwort öffnen oder kopieren. Ohne Links unsichtbar.
+struct LinksMenu: View {
+    let text: String
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let links = LinkFinder.extract(text)
+        if !links.isEmpty {
+            Menu {
+                ForEach(links, id: \.self) { url in
+                    Section(LinkFinder.label(url)) {
+                        Button {
+                            if let u = URL(string: url) { openURL(u) }
+                        } label: { Label(L("Link öffnen"), systemImage: "safari") }
+                        Button {
+                            UIPasteboard.general.string = url
+                        } label: { Label(L("Link kopieren"), systemImage: "doc.on.doc") }
+                    }
+                }
+            } label: {
+                Image(systemName: "link")
+            }
+            .accessibilityLabel(L("Links in der Antwort") + " (\(links.count))")
+        }
+    }
+}
+

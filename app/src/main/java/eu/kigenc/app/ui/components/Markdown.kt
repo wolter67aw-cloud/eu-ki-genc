@@ -153,6 +153,18 @@ object Markdown {
         var i = 0
         while (i < text.length) {
             val c = text[i]
+            // Nackte Adressen (https://…) antippbar machen
+            if (c == 'h' && text.startsWith("http", i) && (i == 0 || text[i - 1] !in "([<\"'=/")) {
+                val m = Links.BARE.find(text, i)
+                if (m != null && m.range.first == i) {
+                    val url = Links.clean(m.value)
+                    withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) {
+                        append(url)
+                    }
+                    i += url.length
+                    continue
+                }
+            }
             if (c == '`') {
                 val end = text.indexOf('`', i + 1)
                 if (end > i) {

@@ -807,6 +807,8 @@ private fun MessageItem(
                         IconButton(onClick = { onCopy(message.text) }) {
                             Icon(Icons.Outlined.ContentCopy, "Kopieren", Modifier.size(18.dp))
                         }
+                        // Links der Antwort öffnen oder kopieren (nur sichtbar, wenn es welche gibt)
+                        if (!message.isError) eu.kigenc.app.ui.components.LinksButton(message.text, 18)
                         // Melden weit vorne, damit es ohne Verschieben sichtbar ist (Google-Play-Pflicht)
                         if (onReport != null) {
                             IconButton(onClick = onReport) {

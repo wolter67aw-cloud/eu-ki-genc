@@ -205,6 +205,7 @@ fun ResultCard(text: String, busy: Boolean, speakId: String, modifier: Modifier 
             if (!busy && text.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
                     IconButton(onClick = { copy(text) }) { Icon(Icons.Outlined.ContentCopy, "Kopieren", Modifier.size(20.dp)) }
+                    eu.kigenc.app.ui.components.LinksButton(text)
                     IconButton(onClick = { reporting = true }) { Icon(Icons.Outlined.Flag, "Inhalt melden", Modifier.size(20.dp)) }
                     IconButton(onClick = { if (speaking == speakId) tts.stop() else tts.speak(speakId, text) }) {
                         Icon(
